@@ -94,6 +94,7 @@ model AnalysisRun {
   progress      Json?
   finalReport   Json?
   overallScore  Int?
+  shareToken    String?  @unique // Set while the report is shared by link
   createdAt     DateTime @default(now())
   project       Project  @relation(fields: [projectId], references: [id])
   analyzedPages AnalyzedPage[]

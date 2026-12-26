@@ -1,14 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/database';
+import { failAnalysisRun } from '@/lib/analysis-runs';
 import { sendReportReadyEmail } from '@/lib/email';
+import { isFromPipeline } from '@/lib/pipeline';
+import { getUserId } from '@/lib/session';
 
+// GET — the browser looks up the saved report for a capture job
 export async function GET(request: NextRequest) {
+  const userId = await getUserId();
+  if (!userId) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
   const captureJobId = request.nextUrl.searchParams.get('captureJobId');
   if (!captureJobId) {
     return NextResponse.json({ error: 'Missing captureJobId' }, { status: 400 });
   }
   const run = await prisma.analysisRun.findFirst({
-    where: { captureJobId },
+    where: { captureJobId, status: 'completed', project: { userId } },
     orderBy: { createdAt: 'desc' },
     select: { id: true, status: true },
   });
@@ -18,30 +26,31 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ analysisRunId: run.id, status: run.status });
 }
 
+// POST — the pipeline service reports how a run ended
 export async function POST(request: NextRequest) {
+  if (!isFromPipeline(request)) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   try {
-    const { captureJobId, reportData, overallScore } = await request.json();
-
-    if (!captureJobId) {
-      return NextResponse.json({ error: 'Missing captureJobId' }, { status: 400 });
+    const { analysisRunId, status, reportData, overallScore, error } = await request.json();
+    if (typeof analysisRunId !== 'number') {
+      return NextResponse.json({ error: 'Missing analysisRunId' }, { status: 400 });
     }
 
-    // Find the analysis run by captureJobId
-    const analysisRun = await prisma.analysisRun.findFirst({
-      where: { captureJobId },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (!analysisRun) {
-      return NextResponse.json({ error: 'Analysis run not found for this capture job' }, { status: 404 });
+    if (status === 'failed') {
+      await failAnalysisRun(analysisRunId, error || 'Analysis failed');
+      return NextResponse.json({ success: true, analysisRunId });
+    }
+    if (!reportData) {
+      return NextResponse.json({ error: 'Missing reportData' }, { status: 400 });
     }
 
-    // Update the run with the final report
-    const updated = await prisma.analysisRun.update({
-      where: { id: analysisRun.id },
+    const { count } = await prisma.analysisRun.updateMany({
+      where: { id: analysisRunId, status: { not: 'completed' } },
       data: {
         status: 'completed',
-        finalReport: reportData ?? {},
+        finalReport: reportData,
         overallScore: overallScore ?? null,
         progress: {
           stage: 'completed',
@@ -51,32 +60,25 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Send completion email
-    try {
-      const run = await prisma.analysisRun.findUnique({
-        where: { id: updated.id },
-        select: {
-          project: {
-            select: {
-              baseUrl: true,
-              user: { select: { email: true } },
-            },
-          },
-        },
-      });
-      if (run?.project?.user?.email) {
+    // count is 0 when the pipeline retries a save that worked: don't email twice
+    if (count === 1) {
+      try {
+        const run = await prisma.analysisRun.findUniqueOrThrow({
+          where: { id: analysisRunId },
+          select: { project: { select: { baseUrl: true, user: { select: { email: true } } } } },
+        });
         await sendReportReadyEmail({
           to: run.project.user.email,
-          reportId: updated.id,
+          reportId: analysisRunId,
           websiteUrl: run.project.baseUrl,
-          score: updated.overallScore,
+          score: overallScore,
         });
+      } catch (err) {
+        console.error('Failed to send report-ready email:', err);
       }
-    } catch (err) {
-      console.error('Failed to send report-ready email:', err);
     }
 
-    return NextResponse.json({ success: true, analysisRunId: updated.id });
+    return NextResponse.json({ success: true, analysisRunId });
   } catch (error) {
     console.error('Failed to save analysis report:', error);
     return NextResponse.json({ error: 'Failed to save report' }, { status: 500 });

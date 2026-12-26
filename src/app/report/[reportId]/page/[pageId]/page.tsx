@@ -126,14 +126,14 @@ const normalizeReportData = (data: ReportData): ReportData => {
   return data;
 };
 
-const fetchReportData = async (reportId: string | undefined): Promise<ReportData> => {
+const fetchReportData = async (reportId: string | undefined, shareQuery: string): Promise<ReportData> => {
   if (!reportId) {
     throw new Error("Report ID is undefined. Cannot fetch report data.");
   }
 
   // Numeric IDs are DB-backed reports; string IDs are legacy static file reports
   if (/^\d+$/.test(reportId)) {
-    const response = await fetch(`/api/reports/${reportId}`);
+    const response = await fetch(`/api/reports/${reportId}${shareQuery}`);
     if (!response.ok) {
       throw new Error(`Report not found (${response.status})`);
     }
@@ -295,7 +295,8 @@ const parseDetailedAnalysisSections = (content: string | undefined, sectionScore
 };
 
 // --- The Main Page Component ---
-export default function PageAnalysisPage({ params }: { params: { reportId: string, pageId: string } }) {
+export default function PageAnalysisPage({ params, searchParams }: { params: { reportId: string, pageId: string }; searchParams: { share?: string } }) {
+  const shareQuery = searchParams.share ? `?share=${encodeURIComponent(searchParams.share)}` : "";
   const { reportId, pageId } = params;
   const [activeTab, setActiveTab] = useState("tab-detailed");
   const [activeNestedTab, setActiveNestedTab] = useState("role-analysis");
@@ -308,7 +309,7 @@ export default function PageAnalysisPage({ params }: { params: { reportId: strin
 
   const { data: reportData, isLoading: isLoadingReport, error: reportError, isError: isReportError } = useQuery<ReportData, Error>({
     queryKey: ["reportData", reportId],
-    queryFn: () => fetchReportData(reportId),
+    queryFn: () => fetchReportData(reportId, shareQuery),
     enabled: !!reportId,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -481,7 +482,7 @@ export default function PageAnalysisPage({ params }: { params: { reportId: strin
         <div className="text-center">
           <h1 className="text-2xl font-bold">Page Not Found</h1>
           <p>Could not find analysis for page ID &quot;{pageId}&quot; in this report.</p>
-          <Link href={`/report/${reportId}`} className="text-teal-600 hover:text-teal-800 mt-4 inline-block">Back to Report Overview</Link>
+          <Link href={`/report/${reportId}${shareQuery}`} className="text-teal-600 hover:text-teal-800 mt-4 inline-block">Back to Report Overview</Link>
         </div>
       </div>
     );
@@ -518,7 +519,7 @@ export default function PageAnalysisPage({ params }: { params: { reportId: strin
     <div className="min-h-screen bg-slate-50 p-4 sm:p-8">
       <div className="max-w-7xl mx-auto">
         <div className="mb-10 print-hide">
-          <Link href={`/report/${reportId}`} className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900 font-medium transition-colors group">
+          <Link href={`/report/${reportId}${shareQuery}`} className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900 font-medium transition-colors group">
             <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
             Back to Report Overview
           </Link>

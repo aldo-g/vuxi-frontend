@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server';
+import { canUseCaptureJob } from '@/lib/analysis-runs';
+import { pipelineFetch } from '@/lib/pipeline';
+import { getUserId } from '@/lib/session';
 import { validateAndNormalizeUrl } from '@/lib/validations';
 
-const CAPTURE_SERVICE_URL = process.env.PIPELINE_URL || 'http://localhost:3001';
-
 export async function POST(request: Request) {
+  const userId = await getUserId();
+  if (!userId) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
   try {
     const { url, jobId } = await request.json();
 
@@ -11,12 +17,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'url and jobId are required' }, { status: 400 });
     }
 
+    if (!(await canUseCaptureJob(userId, jobId))) {
+      return NextResponse.json({ error: 'Capture job not found' }, { status: 404 });
+    }
+
     const validation = validateAndNormalizeUrl(url);
     if (!validation.isValid) {
       return NextResponse.json({ error: validation.error || 'Invalid URL' }, { status: 400 });
     }
 
-    const response = await fetch(`${CAPTURE_SERVICE_URL}/api/capture/single`, {
+    const response = await pipelineFetch('/api/capture/single', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url, jobId }),

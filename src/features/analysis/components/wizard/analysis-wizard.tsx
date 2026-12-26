@@ -27,35 +27,13 @@ interface SavedScreenshotData {
 
 function AnalysisProgressStep({ analysisJob, captureJobId, error }: { analysisJob: any; captureJobId: string; error: string | null }) {
   const handleViewReport = async () => {
-    // Try to navigate to the already-saved DB report
-    if (captureJobId) {
-      try {
-        const lookupRes = await fetch(`/api/analysis/save?captureJobId=${captureJobId}`);
-        if (lookupRes.ok) {
-          const { analysisRunId } = await lookupRes.json();
-          window.location.href = `/report/${analysisRunId}`;
-          return;
-        }
-      } catch (_) {}
+    const res = await fetch(`/api/analysis/save?captureJobId=${encodeURIComponent(captureJobId)}`);
+    if (res.ok) {
+      const { analysisRunId } = await res.json();
+      window.location.href = `/report/${analysisRunId}`;
+    } else {
+      window.location.href = '/dashboard';
     }
-
-    // Fallback: re-fetch report data and use sessionStorage
-    let reportData = analysisJob?.results?.reportData;
-    if (!reportData && analysisJob?.id) {
-      try {
-        const res = await fetch(`/api/start-analysis?jobId=${analysisJob.id}`);
-        if (res.ok) {
-          const data = await res.json();
-          reportData = data.results?.reportData;
-        }
-      } catch (_) {}
-    }
-    if (reportData) {
-      const { screenshots: _screenshots, ...reportWithoutScreenshots } = reportData;
-      sessionStorage.setItem('liveReportData', JSON.stringify(reportWithoutScreenshots));
-      if (captureJobId) sessionStorage.setItem('liveCaptureJobId', captureJobId);
-    }
-    window.location.href = '/report/live';
   };
   return (
     <Card className="border-slate-200 bg-white shadow-lg">

@@ -60,6 +60,7 @@ function getProjectStatus(project: Project): {
 
   switch (latestRun.status) {
     case 'running':
+    case 'analyzing':
     case 'pending':
       return {
         status: 'Pending',

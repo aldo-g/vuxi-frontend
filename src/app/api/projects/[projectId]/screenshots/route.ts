@@ -45,9 +45,9 @@ export async function GET(
       return NextResponse.json({ message: 'Project not found' }, { status: 404 });
     }
 
-    // Get the most recent completed run with screenshots
+    // Get the most recent run with screenshots (repeat analyses of a capture have none of their own)
     const latestRun = await prisma.analysisRun.findFirst({
-      where: { projectId },
+      where: { projectId, analyzedPages: { some: {} } },
       orderBy: { createdAt: 'desc' },
       include: {
         analyzedPages: {

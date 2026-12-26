@@ -143,3 +143,20 @@ export const extractPageRoleAnalysis = (content: string | undefined): string | n
   const result = pageRoleContent.join(' ').trim();
   return result || null;
 };
+
+/** Mean score per section across a report's pages, to one decimal. */
+export const averageSectionScores = (report: unknown): Record<string, number> => {
+  const pages = (report as { page_analyses?: Array<{ section_scores?: Record<string, number> }> } | null)?.page_analyses ?? [];
+  const scores: Record<string, number[]> = {};
+  for (const page of pages) {
+    for (const [section, score] of Object.entries(page.section_scores ?? {})) {
+      if (typeof score === 'number') (scores[section] ??= []).push(score);
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(scores).map(([section, values]) => [
+      section,
+      Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10,
+    ])
+  );
+};

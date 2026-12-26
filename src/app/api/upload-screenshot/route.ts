@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { canUseCaptureJob } from '@/lib/analysis-runs';
+import { getUserId } from '@/lib/session';
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
@@ -7,6 +9,11 @@ const supabase = createClient(
 );
 
 export async function POST(request: NextRequest) {
+  const userId = await getUserId();
+  if (!userId) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File;
@@ -18,6 +25,11 @@ export async function POST(request: NextRequest) {
 
     if (!captureJobId) {
       return NextResponse.json({ error: 'No capture job ID provided' }, { status: 400 });
+    }
+
+    // The ID becomes part of the storage path
+    if (!/^[\w-]+$/.test(captureJobId) || !(await canUseCaptureJob(userId, captureJobId))) {
+      return NextResponse.json({ error: 'Capture job not found' }, { status: 404 });
     }
 
     if (!file.type.startsWith('image/')) {

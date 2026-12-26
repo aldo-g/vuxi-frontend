@@ -1,8 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { canUseCaptureJob } from '@/lib/analysis-runs';
 import { CaptureService } from '@/lib/capture-service';
+import { getUserId } from '@/lib/session';
 import { SaveCaptureRequest } from '@/types';
 
 export async function POST(request: NextRequest) {
+  const userId = await getUserId();
+  if (!userId) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
   try {
     const body: SaveCaptureRequest = await request.json();
     
@@ -14,15 +21,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!body.analysisData.userId) {
-      return NextResponse.json(
-        { error: 'User ID is required in analysisData' },
-        { status: 400 }
-      );
+    if (!(await canUseCaptureJob(userId, body.captureJobId))) {
+      return NextResponse.json({ error: 'Capture job not found' }, { status: 404 });
     }
 
     // Save to database
-    const result = await CaptureService.saveCaptureData(body);
+    const result = await CaptureService.saveCaptureData({
+      ...body,
+      analysisData: { ...body.analysisData, userId },
+    });
 
     if (!result.success) {
       return NextResponse.json(

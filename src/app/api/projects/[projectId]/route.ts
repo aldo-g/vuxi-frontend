@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import prisma from '@/lib/database';
+import { getUserId } from '@/lib/session';
 
 const supabase = createClient(
   process.env.SUPABASE_URL!,
@@ -22,12 +23,22 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: { projectId: string } }
 ) {
+  const userId = await getUserId();
+  if (!userId) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
   const id = parseInt(params.projectId, 10);
   if (isNaN(id)) {
     return NextResponse.json({ error: 'Invalid project ID' }, { status: 400 });
   }
 
   try {
+    const project = await prisma.project.findFirst({ where: { id, userId }, select: { id: true } });
+    if (!project) {
+      return NextResponse.json({ error: 'Project not found' }, { status: 404 });
+    }
+
     // Collect captureJobIds before deleting DB records
     const runs = await prisma.analysisRun.findMany({
       where: { projectId: id },

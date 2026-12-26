@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import prisma from '@/lib/database';
+import { getUserId } from '@/lib/session';
 import type { Screenshot } from '@/types';
 
 const supabase = createClient(
@@ -8,13 +9,13 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-// Extract the storage path from a full Supabase public URL
-function storagePathFromUrl(storageUrl: string): string | null {
+// Extract the storage path from a full Supabase public URL, if the file belongs to this capture
+function storagePathFromUrl(storageUrl: string, captureJobId: string): string | null {
   try {
     const url = new URL(storageUrl);
     // Supabase public URLs look like: /storage/v1/object/public/screenshots/job_xxx/file.png
     const match = url.pathname.match(/\/storage\/v1\/object\/public\/screenshots\/(.+)/);
-    return match ? match[1] : null;
+    return match && match[1].startsWith(`job_${captureJobId}/`) ? match[1] : null;
   } catch {
     return null;
   }
@@ -26,6 +27,11 @@ interface SyncBody {
 }
 
 export async function POST(request: NextRequest) {
+  const userId = await getUserId();
+  if (!userId) {
+    return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+  }
+
   try {
     const { captureJobId, screenshots }: SyncBody = await request.json();
 
@@ -33,12 +39,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'captureJobId and screenshots are required' }, { status: 400 });
     }
 
-    // Find the most recent analysis run for this capture job
-    const run = await prisma.analysisRun.findFirst({
-      where: { captureJobId },
-      orderBy: { createdAt: 'desc' },
+    // Find the run holding this capture's screenshots. Later analyses of the same capture
+    // have their own run without pages, so prefer one that has them.
+    const query = {
+      orderBy: { createdAt: 'desc' as const },
       include: { analyzedPages: { include: { screenshots: true } } },
-    });
+    };
+    const where = { captureJobId, project: { userId } };
+    const run =
+      (await prisma.analysisRun.findFirst({ where: { ...where, analyzedPages: { some: {} } }, ...query })) ??
+      (await prisma.analysisRun.findFirst({ where, ...query }));
 
     if (!run) {
       return NextResponse.json({ error: 'Analysis run not found' }, { status: 404 });
@@ -65,7 +75,7 @@ export async function POST(request: NextRequest) {
       if (!incomingUrls.has(page.url)) {
         // Entire page removed — collect all its screenshot storage paths
         for (const s of page.screenshots) {
-          const p = storagePathFromUrl(s.storageUrl);
+          const p = storagePathFromUrl(s.storageUrl, captureJobId);
           if (p) storagePathsToDelete.push(p);
         }
       } else {
@@ -77,7 +87,7 @@ export async function POST(request: NextRequest) {
         );
         for (const s of page.screenshots) {
           if (!incomingStorageUrls.has(s.storageUrl)) {
-            const p = storagePathFromUrl(s.storageUrl);
+            const p = storagePathFromUrl(s.storageUrl, captureJobId);
             if (p) storagePathsToDelete.push(p);
           }
         }

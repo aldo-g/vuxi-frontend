@@ -4,6 +4,7 @@ import * as jose from 'jose';
 import { MainLayout } from "@/components/layout";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import prisma from '@/lib/database';
+import { failStaleRuns } from '@/lib/analysis-runs';
 
 async function getUserProjects() {
   const cookieStore = cookies();
@@ -20,6 +21,8 @@ async function getUserProjects() {
     if (!payload.userId) {
       redirect('/login');
     }
+
+    await failStaleRuns(payload.userId as number);
 
     const projects = await prisma.project.findMany({
       where: { userId: payload.userId as number },

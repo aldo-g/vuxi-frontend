@@ -32,10 +32,10 @@ export function AnalysisComplete({ onRestart }: AnalysisCompleteProps) {
           </p>
           <Button 
             className="bg-green-600 hover:bg-green-700 text-white"
-            onClick={() => window.location.href = '/report/live'}
+            onClick={() => window.location.href = '/dashboard'}
           >
             <ExternalLink className="w-4 h-4 mr-2" />
-            View Your Report
+            Go to Dashboard
           </Button>
         </div>
 

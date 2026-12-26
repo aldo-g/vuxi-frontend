@@ -342,41 +342,17 @@ export function useWizardState(projectId?: number) {
         if (jobData.status === 'completed') {
           setAnalyzing(false);
 
-          if (jobData.results?.reportData) {
-            // Save report to database, then redirect to the saved report page
-            const captureJobId = state.analysisData.captureJobId;
-            if (captureJobId) {
-              try {
-                const saveRes = await fetch('/api/analysis/save', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    captureJobId,
-                    reportData: jobData.results.reportData,
-                    overallScore: jobData.results.reportData?.overall_summary?.overall_score ?? null,
-                  }),
-                });
-                if (saveRes.ok) {
-                  const { analysisRunId } = await saveRes.json();
-                  clearDraft();
-                  window.location.href = `/report/${analysisRunId}`;
-                  return;
-                }
-              } catch (err) {
-                console.error('Failed to save report to DB:', err);
-              }
-            }
-            // Fallback: use sessionStorage if DB save failed
-            const { screenshots: _screenshots, ...reportWithoutScreenshots } = jobData.results.reportData;
-            sessionStorage.setItem('liveReportData', JSON.stringify(reportWithoutScreenshots));
-            if (captureJobId) sessionStorage.setItem('liveCaptureJobId', captureJobId);
-            clearDraft();
-            window.location.href = '/report/live';
-          } else {
-            clearDraft();
-            setCurrentStep(7);
+          // The pipeline has already saved the report: open it
+          const { captureJobId } = state.analysisData;
+          const savedRes = await fetch(`/api/analysis/save?captureJobId=${encodeURIComponent(captureJobId ?? '')}`);
+          clearDraft();
+          if (savedRes.ok) {
+            const { analysisRunId } = await savedRes.json();
+            window.location.href = `/report/${analysisRunId}`;
+            return;
           }
-          
+          setCurrentStep(7);
+
           if (analysisPollingRef.current) {
             clearInterval(analysisPollingRef.current);
             analysisPollingRef.current = null;
@@ -477,27 +453,18 @@ export function useWizardState(projectId?: number) {
     try {
       const captureJobId = state.analysisData.captureJobId!;
 
-      // When reusing saved screenshots, no capture job was run so no AnalysisRun
-      // exists yet — create one now before syncing or saving the report.
-      if (captureJobId.startsWith('saved-') && user?.id) {
-        await saveCaptureData(
-          { ...state.analysisData, userId: user.id },
-          captureJobId
-        );
-      } else if (state.analysisData.screenshots?.length) {
-        // Persist screenshots added/modified at the review step before analysis starts
-        try {
-          await fetch('/api/capture/sync-screenshots', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              captureJobId,
-              screenshots: state.analysisData.screenshots,
-            }),
-          });
-        } catch (err) {
-          console.warn('Screenshot sync failed (non-blocking):', err);
-        }
+      // Persist screenshots added/modified at the review step before analysis starts
+      const syncRes = await fetch('/api/capture/sync-screenshots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ captureJobId, screenshots: state.analysisData.screenshots }),
+      });
+      // No run exists yet for manual uploads and reused screenshots, so create one
+      if (syncRes.status === 404) {
+        const saved = await saveCaptureData({ ...state.analysisData, userId: user.id }, captureJobId);
+        if (!saved) throw new Error('Could not save your screenshots. Please try again.');
+      } else if (!syncRes.ok) {
+        throw new Error('Could not save your screenshot changes. Please try again.');
       }
 
       const response = await fetch('/api/start-analysis', {

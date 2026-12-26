@@ -1,26 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import * as jose from 'jose';
 import prisma from '@/lib/database';
 import { PUBLIC_REPORT_IDS } from '@/lib/public-reports';
-
-async function getAuthenticatedUserId(): Promise<number | null> {
-  const token = cookies().get('token')?.value;
-  if (!token) return null;
-  try {
-    const secret = new TextEncoder().encode(process.env.JWT_SECRET);
-    const { payload } = await jose.jwtVerify(token, secret);
-    return payload.userId ? (payload.userId as number) : null;
-  } catch {
-    return null;
-  }
-}
+import { averageSectionScores } from '@/lib/report-utils';
+import { getUserId } from '@/lib/session';
 
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { reportId: string } }
 ) {
-  const userId = await getAuthenticatedUserId();
+  const userId = await getUserId();
   if (!userId) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
@@ -34,7 +22,7 @@ export async function DELETE(
     // Verify the report belongs to this user before deleting
     const run = await prisma.analysisRun.findUnique({
       where: { id },
-      select: { project: { select: { userId: true } } },
+      select: { captureJobId: true, project: { select: { userId: true } } },
     });
 
     if (!run || run.project.userId !== userId) {
@@ -42,6 +30,15 @@ export async function DELETE(
     }
 
     await prisma.$transaction(async (tx) => {
+      // Repeat analyses of the same capture show these screenshots too, so hand them over
+      const sibling = run.captureJobId && (await tx.analysisRun.findFirst({
+        where: { captureJobId: run.captureJobId, id: { not: id }, project: { userId } },
+        select: { id: true },
+      }));
+      if (sibling) {
+        await tx.analyzedPage.updateMany({ where: { runId: id }, data: { runId: sibling.id } });
+      }
+
       const pages = await tx.analyzedPage.findMany({ where: { runId: id }, select: { id: true } });
       const pageIds = pages.map(p => p.id);
       if (pageIds.length > 0) {
@@ -68,10 +65,11 @@ export async function GET(
     return NextResponse.json({ error: 'Invalid report ID' }, { status: 400 });
   }
 
+  const shareToken = request.nextUrl.searchParams.get('share');
   const isPublic = PUBLIC_REPORT_IDS.includes(id);
-  const userId = isPublic ? null : await getAuthenticatedUserId();
+  const userId = await getUserId();
 
-  if (!isPublic && !userId) {
+  if (!isPublic && !shareToken && !userId) {
     return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
   }
 
@@ -88,7 +86,9 @@ export async function GET(
       },
     });
 
-    if (!run || (!isPublic && run.project.userId !== userId)) {
+    const isOwner = !!run && run.project.userId === userId;
+    const isShared = !!run?.shareToken && run.shareToken === shareToken;
+    if (!run || !(isPublic || isOwner || isShared)) {
       return NextResponse.json({ error: 'Report not found' }, { status: 404 });
     }
 
@@ -134,7 +134,26 @@ export async function GET(
       }
     }
 
+    const previousRun = isOwner
+      ? await prisma.analysisRun.findFirst({
+          where: { projectId: run.projectId, status: 'completed', createdAt: { lt: run.createdAt } },
+          orderBy: { createdAt: 'desc' },
+          select: { id: true, createdAt: true, overallScore: true, finalReport: true },
+        })
+      : null;
+
     return NextResponse.json({
+      isOwner,
+      shareToken: isOwner ? run.shareToken : null,
+      comparison: previousRun && {
+        previous: {
+          id: previousRun.id,
+          createdAt: previousRun.createdAt,
+          overall: previousRun.overallScore,
+          sections: averageSectionScores(previousRun.finalReport),
+        },
+        current: { overall: run.overallScore, sections: averageSectionScores(run.finalReport) },
+      },
       reportData: run.finalReport,
       captureJobId: run.captureJobId,
       screenshots,

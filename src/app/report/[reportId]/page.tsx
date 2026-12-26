@@ -29,7 +29,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { ExternalLink, ChevronRight, Zap, Lightbulb, ListChecks, MapIcon, Palette, Trophy, Route, FileText, TrendingUp, ShieldCheck, MessageSquareHeart, Target as TargetIcon, CheckCircle2, AlertTriangleIcon, AlertCircle, Bug, X, Download } from "lucide-react";
 
 // Migrated Components
-import { ExecutiveSummary } from "@/features/reports";
+import { ExecutiveSummary, ReportShareButton, ScoreComparison } from "@/features/reports";
+import type { ScoreComparisonProps } from "@/features/reports";
 import { FormattedDate } from "@/components/common";
 
 // --- Interfaces from original Index.tsx ---
@@ -69,6 +70,7 @@ interface OverallSummary {
   detailed_markdown_content: string;
 }
 interface ReportMetadata {
+  failed_pages?: string[];
   organization_name?: string;
   generated_at?: string;
   total_pages?: number;
@@ -83,6 +85,9 @@ interface ReportData {
   overall_summary: OverallSummary;
   page_analyses: PageAnalysisDetail[];
   metadata?: ReportMetadata;
+  isOwner?: boolean;
+  shareToken?: string | null;
+  comparison?: ScoreComparisonProps | null;
   project?: {
     industry?: string;
     primaryGoal?: string;
@@ -92,16 +97,16 @@ interface ReportData {
 }
 
 // --- Helper Functions from original Index.tsx ---
-const fetchReportData = async (reportId: string | undefined): Promise<ReportData & { captureJobId?: string }> => {
+const fetchReportData = async (reportId: string | undefined, shareQuery: string): Promise<ReportData & { captureJobId?: string }> => {
     if (!reportId) {
         throw new Error("Report ID is undefined. Cannot fetch report data.");
     }
-    const response = await fetch(`/api/reports/${reportId}`);
+    const response = await fetch(`/api/reports/${reportId}${shareQuery}`);
 
     if (!response.ok) {
         throw new Error(`Report not found (${response.status})`);
     }
-    const { reportData: data, captureJobId, project } = await response.json();
+    const { reportData: data, captureJobId, project, isOwner, shareToken, comparison } = await response.json();
     if (!data.overall_summary) {
         data.overall_summary = {
             executive_summary: "Executive summary not available.",
@@ -117,6 +122,9 @@ const fetchReportData = async (reportId: string | undefined): Promise<ReportData
     }
     data.captureJobId = captureJobId;
     data.project = project;
+    data.isOwner = isOwner;
+    data.shareToken = shareToken;
+    data.comparison = comparison;
     return data;
 };
 
@@ -317,8 +325,9 @@ const MarkdownSectionRenderer: React.FC<{
 );
 
 // --- The Main Page Component ---
-export default function ReportOverviewPage({ params }: { params: { reportId: string } }) {
+export default function ReportOverviewPage({ params, searchParams }: { params: { reportId: string }; searchParams: { share?: string } }) {
     const { reportId } = params;
+    const shareQuery = searchParams.share ? `?share=${encodeURIComponent(searchParams.share)}` : "";
     const [activeDetailedTab, setActiveDetailedTab] = useState("key-findings");
     const [bugReportOpen, setBugReportOpen] = useState(false);
     const [bugMessage, setBugMessage] = useState("");
@@ -328,7 +337,7 @@ export default function ReportOverviewPage({ params }: { params: { reportId: str
 
     const { data: reportData, isLoading, error, isError } = useQuery<ReportData, Error>({
         queryKey: ["reportData", reportId],
-        queryFn: () => fetchReportData(reportId),
+        queryFn: () => fetchReportData(reportId, shareQuery),
         enabled: !!reportId,
     });
 
@@ -542,6 +551,10 @@ export default function ReportOverviewPage({ params }: { params: { reportId: str
                         <ChevronRight className="w-4 h-4 rotate-180 group-hover:-translate-x-0.5 transition-transform" />
                         {user ? "Dashboard" : "Home"}
                     </Link>
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                    {reportData.isOwner && (
+                        <ReportShareButton reportId={reportId} initialToken={reportData.shareToken ?? null} />
+                    )}
                     <button
                         onClick={() => window.print()}
                         className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium px-4 py-2.5 rounded-lg shadow transition-colors duration-200"
@@ -549,6 +562,7 @@ export default function ReportOverviewPage({ params }: { params: { reportId: str
                         <Download className="w-4 h-4" />
                         Export PDF
                     </button>
+                    </div>
                 </div>
                 <header className="text-center mb-10">
                     <p className="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">Web Analysis Report</p>
@@ -560,6 +574,11 @@ export default function ReportOverviewPage({ params }: { params: { reportId: str
                     {analysisDate && (
                       <p className="text-base text-slate-500">
                           Conducted on <FormattedDate dateString={analysisDate} />
+                      </p>
+                    )}
+                    {!!reportData.metadata?.failed_pages?.length && (
+                      <p className="mt-3 text-sm text-amber-700 break-words">
+                          These pages could not be analyzed and are not included in the scores: {reportData.metadata.failed_pages.join(", ")}
                       </p>
                     )}
                 </header>
@@ -615,6 +634,8 @@ export default function ReportOverviewPage({ params }: { params: { reportId: str
                     </div>
                 </section>
                 
+                {reportData.comparison && <ScoreComparison {...reportData.comparison} />}
+
                 {/* Detailed tabs section */}
                 <section className="mt-10">
                     <h2 className="text-3xl font-bold text-slate-900 mb-8 tracking-tight">Detailed Findings</h2>
@@ -683,7 +704,7 @@ export default function ReportOverviewPage({ params }: { params: { reportId: str
                     <h2 className="text-3xl font-bold text-slate-900 mb-8 tracking-tight">Page-by-Page Analysis</h2>
                     <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-8">
                         {pageAnalyses.map((page) => (
-                            <Link key={page.id} href={`/report/${reportId}/page/${page.id}`} className="group block">
+                            <Link key={page.id} href={`/report/${reportId}/page/${page.id}${shareQuery}`} className="group block">
                                 <Card className="h-full flex flex-col hover:shadow-xl transition-shadow">
                                     <CardHeader className="p-6 pb-4">
                                         <div className="flex justify-between items-start mb-3">
