@@ -17,6 +17,9 @@ import {
   ImagePlus,
   X
 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { FILE_UPLOAD } from '@/lib/constants';
+import { uploadScreenshot } from '@/lib/upload-screenshot';
 import type { CaptureJob, Screenshot } from '../../../types';
 
 interface ProcessingStepProps {
@@ -24,51 +27,54 @@ interface ProcessingStepProps {
   onNext: () => void;
   onBack: () => void;
   error?: string | null;
-  onManualUpload?: (screenshots: Screenshot[]) => void;
+  onManualUpload?: (screenshots: Screenshot[], captureJobId: string) => void;
 }
 
 export function ProcessingStep({ captureJob, onNext, onBack, error, onManualUpload }: ProcessingStepProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [uploadedFiles, setUploadedFiles] = useState<{ name: string; dataUrl: string }[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<{ file: File; preview: string; page: string }[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [showUploader, setShowUploader] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
-    if (!files.length) return;
-
-    const readers = files.map(file =>
-      new Promise<{ name: string; dataUrl: string }>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve({ name: file.name, dataUrl: reader.result as string });
-        reader.readAsDataURL(file);
-      })
-    );
-
-    Promise.all(readers).then(results => {
-      setUploadedFiles(prev => [...prev, ...results]);
-    });
-
     // Reset input so the same file can be re-selected
     e.target.value = '';
+    const tooLarge = files.find(file => file.size > FILE_UPLOAD.MAX_SIZE);
+    setUploadError(tooLarge ? `${tooLarge.name} is larger than 10MB.` : null);
+    setUploadedFiles(prev => [
+      ...prev,
+      ...files.filter(file => file.size <= FILE_UPLOAD.MAX_SIZE).map(file => ({
+        file,
+        preview: URL.createObjectURL(file),
+        page: file.name.replace(/\.[^/.]+$/, ''),
+      })),
+    ]);
   };
 
   const removeFile = (index: number) => {
+    URL.revokeObjectURL(uploadedFiles[index].preview);
     setUploadedFiles(prev => prev.filter((_, i) => i !== index));
   };
 
-  const handleProceedWithUploads = () => {
+  const handleProceedWithUploads = async () => {
     if (!onManualUpload || uploadedFiles.length === 0) return;
-    const screenshots: Screenshot[] = uploadedFiles.map((f, i) => ({
-      url: `manual-upload-${i}`,
-      success: true,
-      data: {
-        url: `manual-upload-${i}`,
-        filename: f.name,
-        dataUrl: f.dataUrl,
-        isCustom: true,
-      },
-    }));
-    onManualUpload(screenshots);
+    setIsUploading(true);
+    setUploadError(null);
+    try {
+      const captureJobId = `manual-${crypto.randomUUID()}`;
+      const screenshots = await Promise.all(uploadedFiles.map(async ({ file, page }): Promise<Screenshot> => {
+        const url = page.trim() || file.name;
+        const { filename, path, storageUrl, timestamp } = await uploadScreenshot(file, captureJobId);
+        const customPageName = /^https?:/i.test(url) ? undefined : url;
+        return { url, success: true, data: { url, filename, path, storageUrl, timestamp, customPageName, isCustom: true } };
+      }));
+      onManualUpload(screenshots, captureJobId);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Upload failed');
+      setIsUploading(false);
+    }
   };
 
   const isFailed = captureJob?.status === 'failed';
@@ -186,7 +192,7 @@ export function ProcessingStep({ captureJob, onNext, onBack, error, onManualUplo
             >
               <Upload className="w-8 h-8 text-slate-400 mx-auto mb-3" />
               <p className="text-sm font-medium text-slate-700">Click to select screenshots</p>
-              <p className="text-xs text-slate-500 mt-1">PNG, JPG, WebP — multiple files supported</p>
+              <p className="text-xs text-slate-500 mt-1">PNG, JPG or WebP, up to 10MB each. You can choose several.</p>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -201,33 +207,38 @@ export function ProcessingStep({ captureJob, onNext, onBack, error, onManualUplo
             {uploadedFiles.length > 0 && (
               <div className="space-y-2">
                 <p className="text-sm font-medium text-slate-700">{uploadedFiles.length} screenshot{uploadedFiles.length !== 1 ? 's' : ''} selected</p>
-                <div className="grid grid-cols-3 gap-2 max-h-48 overflow-y-auto">
-                  {uploadedFiles.map((f, i) => (
-                    <div key={i} className="relative group rounded-lg overflow-hidden border border-slate-200">
-                      <img src={f.dataUrl} alt={f.name} className="w-full h-20 object-cover" />
-                      <button
-                        onClick={() => removeFile(i)}
-                        className="absolute top-1 right-1 bg-black/60 hover:bg-black/80 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </div>
+                <p className="text-xs text-slate-500">Name the page each one shows, or give its address. Screenshots with the same name are analyzed together.</p>
+                <ul className="space-y-2 max-h-72 overflow-y-auto">
+                  {uploadedFiles.map(({ file, preview, page }, i) => (
+                    <li key={preview} className="flex items-center gap-3">
+                      <img src={preview} alt="" className="w-20 h-12 object-cover object-top rounded border border-slate-200" />
+                      <Input
+                        value={page}
+                        aria-label={`Page shown in ${file.name}`}
+                        onChange={e => setUploadedFiles(prev => prev.map((item, j) => (j === i ? { ...item, page: e.target.value } : item)))}
+                      />
+                      <Button variant="ghost" size="icon" aria-label={`Remove ${file.name}`} onClick={() => removeFile(i)}>
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             )}
 
+            {uploadError && <p role="alert" className="text-sm text-red-700">{uploadError}</p>}
+
             <div className="flex gap-3">
-              <Button onClick={() => setShowUploader(false)} variant="outline" className="flex-1">
+              <Button disabled={isUploading} onClick={() => setShowUploader(false)} variant="outline" className="flex-1">
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 Back
               </Button>
               <Button
                 onClick={handleProceedWithUploads}
-                disabled={uploadedFiles.length === 0}
+                disabled={uploadedFiles.length === 0 || isUploading}
                 className="flex-1 btn-atmo"
               >
-                Continue with {uploadedFiles.length > 0 ? uploadedFiles.length : ''} Screenshot{uploadedFiles.length !== 1 ? 's' : ''}
+                {isUploading ? 'Uploading…' : `Continue with ${uploadedFiles.length || ''} screenshot${uploadedFiles.length !== 1 ? 's' : ''}`}
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </div>

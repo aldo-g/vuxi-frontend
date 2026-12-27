@@ -26,11 +26,11 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter }
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { ExternalLink, ChevronRight, Zap, Lightbulb, ListChecks, MapIcon, Palette, Trophy, Route, FileText, TrendingUp, ShieldCheck, MessageSquareHeart, Target as TargetIcon, CheckCircle2, AlertTriangleIcon, AlertCircle, Bug, X, Download } from "lucide-react";
+import { ExternalLink, ChevronRight, Zap, Lightbulb, ListChecks, MapIcon, Palette, Trophy, Route, FileText, TrendingUp, ShieldCheck, MessageSquareHeart, RefreshCw, Target as TargetIcon, CheckCircle2, AlertTriangleIcon, AlertCircle, Bug, X, Download } from "lucide-react";
 
 // Migrated Components
-import { ExecutiveSummary, ReportShareButton, ScoreComparison } from "@/features/reports";
-import type { ScoreComparisonProps, Walkthrough } from "@/features/reports";
+import { ExecutiveSummary, ReportShareButton, ScanChanges, ScoreComparison, TopProblems, VisitorTasks } from "@/features/reports";
+import type { ScanChangesData, ScoreComparisonProps, TopProblem, VisitorTask, Walkthrough } from "@/features/reports";
 import { FormattedDate } from "@/components/common";
 
 // --- Interfaces from original Index.tsx ---
@@ -89,7 +89,13 @@ interface ReportData {
   isOwner?: boolean;
   shareToken?: string | null;
   comparison?: ScoreComparisonProps | null;
+  // Missing from reports made before these existed
+  top_problems?: TopProblem[];
+  visitor_tasks?: VisitorTask[];
+  changes?: ScanChangesData;
   project?: {
+    id?: number;
+    baseUrl?: string;
     industry?: string;
     primaryGoal?: string;
     targetAudience?: string;
@@ -555,6 +561,15 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
                         {user ? "Dashboard" : "Home"}
                     </Link>
                     <div className="flex flex-wrap items-center justify-end gap-3">
+                    {reportData.isOwner && reportData.project?.baseUrl && (
+                        <Link
+                            href={`/create-analysis?url=${encodeURIComponent(reportData.project.baseUrl)}&projectId=${reportData.project.id}&rescan=1`}
+                            className="inline-flex items-center gap-2 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-medium px-4 py-2.5 rounded-lg transition-colors"
+                        >
+                            <RefreshCw className="w-4 h-4" />
+                            Scan again
+                        </Link>
+                    )}
                     {reportData.isOwner && (
                         <ReportShareButton reportId={reportId} initialToken={reportData.shareToken ?? null} />
                     )}
@@ -585,6 +600,17 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
                       </p>
                     )}
                 </header>
+
+                {reportData.changes && <ScanChanges changes={reportData.changes} pages={reportData.page_analyses} />}
+                {!!reportData.top_problems?.length && (
+                    <TopProblems
+                        problems={reportData.top_problems}
+                        pages={reportData.page_analyses}
+                        tasks={reportData.visitor_tasks ?? []}
+                        pageHref={(pageId) => `/report/${reportId}/page/${pageId}${shareQuery}`}
+                    />
+                )}
+                {!!reportData.visitor_tasks?.length && <VisitorTasks tasks={reportData.visitor_tasks} />}
 
                 <section className="grid lg:grid-cols-3 gap-6 mb-10">
                     <div className="lg:col-span-2 flex flex-col">

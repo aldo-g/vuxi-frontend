@@ -3,3 +3,7 @@ export * from './page-analysis';
 export * from './report-share-button';
 export * from './score-comparison';
 export * from './issue-walkthrough';
+export * from './copy-for-developer';
+export * from './scan-changes';
+export * from './top-problems';
+export * from './visitor-tasks';

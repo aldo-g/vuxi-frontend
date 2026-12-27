@@ -12,7 +12,7 @@ function CreateAnalysisContent() {
   const projectIdParam = searchParams.get('projectId');
   const projectId = projectIdParam ? parseInt(projectIdParam, 10) : undefined;
 
-  return <AnalysisWizard initialUrl={initialUrl} projectId={projectId} />;
+  return <AnalysisWizard initialUrl={initialUrl} projectId={projectId} rescan={searchParams.has('rescan')} />;
 }
 
 export default function CreateAnalysisPage() {

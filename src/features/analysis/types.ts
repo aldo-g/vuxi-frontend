@@ -61,6 +61,7 @@ export interface PurposeStepProps extends StepProps {
 
 export interface ScreenshotReviewProps {
   screenshots: Screenshot[];
+  failedPages: string[];
   captureJobId: string;
   organizationName: string;
   primaryGoal: string;

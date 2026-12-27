@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/database";
 import { CREDITS_PER_ANALYSIS, failAnalysisRun } from "@/lib/analysis-runs";
 import { pipelineFetch } from "@/lib/pipeline";
+import { getPreviousScan } from "@/lib/report-utils";
 import { getUserId } from "@/lib/session";
 import { validateAndNormalizeUrl } from "@/lib/validations";
 import type { Screenshot } from "@/types";
@@ -31,7 +32,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: `This page URL is not allowed: ${blocked.url}` }, { status: 400 });
   }
 
+  // The pipeline's visitor tasks start from the site URL
+  const site = validateAndNormalizeUrl(String(analysisData.websiteUrl ?? ""));
+  if (!site.isValid) {
+    return NextResponse.json({ error: site.error }, { status: 400 });
+  }
+
   let runId: number;
+  let previousScan: ReturnType<typeof getPreviousScan>;
   try {
     const latestRun = await prisma.analysisRun.findFirst({
       where: { captureJobId, project: { userId } },
@@ -40,6 +48,13 @@ export async function POST(request: Request) {
     if (!latestRun) {
       return NextResponse.json({ error: "Capture not found. Please capture the site again." }, { status: 404 });
     }
+
+    // Another analysis of the same capture can't show what changed
+    previousScan = getPreviousScan(await prisma.analysisRun.findFirst({
+      where: { projectId: latestRun.projectId, status: "completed", captureJobId: { not: captureJobId } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, finalReport: true },
+    }));
 
     // Charge the credit and mark the run as started together
     runId = await prisma.$transaction(async (tx) => {
@@ -95,7 +110,7 @@ export async function POST(request: Request) {
     const response = await pipelineFetch("/api/analysis", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ analysisData: { ...analysisData, analysisRunId: runId }, captureJobId }),
+      body: JSON.stringify({ analysisData: { ...analysisData, websiteUrl: site.normalizedUrl, previousScan, analysisRunId: runId }, captureJobId }),
     });
     if (!response.ok) {
       const errorText = await response.text();

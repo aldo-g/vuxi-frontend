@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { canUseCaptureJob } from '@/lib/analysis-runs';
+import { FILE_UPLOAD } from '@/lib/constants';
 import { getUserId } from '@/lib/session';
 
 const supabase = createClient(
@@ -32,8 +33,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Capture job not found' }, { status: 404 });
     }
 
-    if (!file.type.startsWith('image/')) {
-      return NextResponse.json({ error: 'Only image files are allowed' }, { status: 400 });
+    // The analysis can't read other image types
+    if (!(FILE_UPLOAD.ACCEPTED_TYPES as readonly string[]).includes(file.type)) {
+      return NextResponse.json({ error: 'Only PNG, JPG and WebP images are allowed' }, { status: 400 });
     }
 
     if (file.size > 10 * 1024 * 1024) {

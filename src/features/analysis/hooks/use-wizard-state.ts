@@ -33,7 +33,7 @@ const DRAFT_STORAGE_KEY = 'vuxi_wizard_draft';
 function getCaptureErrorMessage(errorType?: string, rawError?: string): string {
   switch (errorType) {
     case 'bot_protection':
-      return 'This website appears to be blocking automated access. Sites with Cloudflare, CAPTCHA, or strict bot protection cannot be captured. Try a different URL or contact support.';
+      return 'This website appears to be blocking automated access. You can upload your own screenshots of it instead.';
     case 'dns_error':
       return 'The website could not be found. Please check the URL is correct and the site is publicly accessible.';
     case 'connection_error':
@@ -41,7 +41,7 @@ function getCaptureErrorMessage(errorType?: string, rawError?: string): string {
     case 'timeout':
       return 'The website took too long to respond. It may be slow or unresponsive. Please try again or try a different URL.';
     case 'no_urls':
-      return 'No pages could be discovered on this website. It may require JavaScript to load or may be blocking crawlers.';
+      return 'No pages could be discovered on this website. It may require JavaScript to load or may be blocking crawlers. You can upload your own screenshots instead.';
     default:
       return rawError || 'Capture failed. Please try again.';
   }
@@ -279,7 +279,8 @@ export function useWizardState(projectId?: number) {
               timestamp: (s.data?.timestamp ?? s.timestamp) as string | undefined,
             }
           }));
-          updateAnalysisData({ screenshots });
+          const failedPages = (jobData.results?.failed ?? []).map(({ url }: { url: string }) => url);
+          updateAnalysisData({ screenshots, failedPages });
 
           // Save capture data to DB (creates Project + AnalysisRun records)
           const captureJobId = jobData.id;

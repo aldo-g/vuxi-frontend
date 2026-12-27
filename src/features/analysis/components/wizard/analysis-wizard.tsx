@@ -17,6 +17,8 @@ interface AnalysisWizardProps {
   onCancel?: () => void;
   initialUrl?: string;
   projectId?: number;
+  /** Take fresh screenshots of a site scanned before, without asking */
+  rescan?: boolean;
 }
 
 interface SavedScreenshotData {
@@ -24,6 +26,15 @@ interface SavedScreenshotData {
   screenshots: Screenshot[];
   captureJobId: string | null;
 }
+
+const projectDetails = ({ project }: SavedScreenshotData) => ({
+  websiteUrl: project.baseUrl,
+  organizationName: project.orgName ?? '',
+  sitePurpose: project.orgPurpose ?? '',
+  targetAudience: project.targetAudience ?? '',
+  primaryGoal: project.primaryGoal ?? '',
+  industry: project.industry ?? '',
+});
 
 function AnalysisProgressStep({ analysisJob, captureJobId, error }: { analysisJob: any; captureJobId: string; error: string | null }) {
   const handleViewReport = async () => {
@@ -105,7 +116,7 @@ function AnalysisProgressStep({ analysisJob, captureJobId, error }: { analysisJo
   );
 }
 
-export function AnalysisWizard({ onCancel, initialUrl, projectId }: AnalysisWizardProps) {
+export function AnalysisWizard({ onCancel, initialUrl, projectId, rescan }: AnalysisWizardProps) {
   const {
     currentStep,
     analysisData,
@@ -159,6 +170,7 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId }: AnalysisWiza
       .then((data) => {
         if (data && data.screenshots?.length > 0) {
           setSavedData(data);
+          if (rescan) handleRecapture(data);
         } else {
           // No saved screenshots — skip choice card and go straight to wizard
           setShowChoiceCard(false);
@@ -179,22 +191,14 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId }: AnalysisWiza
     const screenshots = deletedUrls.size > 0
       ? savedData.screenshots.filter((s) => !deletedUrls.has(s.url))
       : savedData.screenshots;
-    updateAnalysisData({
-      websiteUrl: savedData.project.baseUrl,
-      organizationName: savedData.project.orgName ?? '',
-      sitePurpose: savedData.project.orgPurpose ?? '',
-      targetAudience: savedData.project.targetAudience ?? '',
-      primaryGoal: savedData.project.primaryGoal ?? '',
-      industry: savedData.project.industry ?? '',
-      captureJobId,
-      screenshots,
-    });
+    updateAnalysisData({ ...projectDetails(savedData), captureJobId, screenshots });
     goToStep(5);
   }, [savedData, updateAnalysisData, goToStep]);
 
-  const handleRecapture = useCallback(() => {
+  const handleRecapture = useCallback((data: SavedScreenshotData) => {
+    updateAnalysisData(projectDetails(data));
     setScreenshotChoice('fresh');
-  }, []);
+  }, [updateAnalysisData]);
 
   // Start capture polling once capture is initiated
   useEffect(() => {
@@ -219,9 +223,8 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId }: AnalysisWiza
     if (captureJob?.status === 'completed') nextStep();
   }, [captureJob?.status, nextStep]);
 
-  const handleManualUpload = useCallback((screenshots: import('@/types').Screenshot[]) => {
-    const captureJobId = `manual-${crypto.randomUUID()}`;
-    updateAnalysisData({ screenshots, captureJobId });
+  const handleManualUpload = useCallback((screenshots: Screenshot[], captureJobId: string) => {
+    updateAnalysisData({ screenshots, captureJobId, failedPages: [] });
     goToStep(5);
   }, [updateAnalysisData, goToStep]);
 
@@ -291,6 +294,7 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId }: AnalysisWiza
         return (
           <ScreenshotReview
             screenshots={analysisData.screenshots ?? []}
+            failedPages={analysisData.failedPages ?? []}
             captureJobId={analysisData.captureJobId ?? ''}
             organizationName={analysisData.organizationName}
             primaryGoal={analysisData.primaryGoal}
@@ -353,7 +357,7 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId }: AnalysisWiza
               </div>
             </button>
             <button
-              onClick={handleRecapture}
+              onClick={() => savedData && handleRecapture(savedData)}
               disabled={!savedData}
               className="w-full flex items-start gap-4 p-4 rounded-xl border-2 border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition-all text-left group disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-slate-200 disabled:hover:bg-transparent"
             >

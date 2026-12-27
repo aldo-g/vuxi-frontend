@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ScreenshotView, type Box } from './screenshot-view';
 
 export interface Walkthrough {
   image: string;
@@ -13,55 +14,25 @@ export interface Walkthrough {
     problem: string;
     fix: string;
     /** Pixels in the screenshot; null when the problem isn't one element */
-    box: { x: number; y: number; w: number; h: number } | null;
+    box: Box | null;
     /** Where to scroll to; null when the problem is about the whole page */
     top: number | null;
+    /** What the marked element says now, where it is one piece of text */
+    text?: string;
+    /** The problem in the previous report that this is the same as */
+    previousId?: string;
   }>;
 }
-
-const ASPECT = 16 / 10;
-const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), Math.max(min, max));
 
 export function IssueWalkthrough({ walkthrough, imageSrc }: { walkthrough: Walkthrough; imageSrc: string }) {
   const [index, setIndex] = useState(0);
   const { width, height, steps } = walkthrough;
   const { title, problem, fix, box, top } = steps[index];
 
-  // The part of the screenshot to show: the box with room around it, or the full width
-  const viewWidth = box ? clamp(Math.max(box.w * 1.5, box.h * 1.5 * ASPECT), width * 0.5, width) : width;
-  const viewHeight = viewWidth / ASPECT;
-  const left = box ? clamp(box.x + box.w / 2 - viewWidth / 2, 0, width - viewWidth) : 0;
-  const centered = box ? box.y + box.h / 2 - viewHeight / 2 : top ?? 0;
-  const viewTop = clamp(box && box.h > viewHeight ? box.y - 20 : centered, 0, height - viewHeight);
-  const scale = width / viewWidth;
-  const percent = (value: number, of: number) => `${(value / of) * 100}%`;
-
   return (
     <section aria-label="Problems on this page" className="print-hide mb-10 bg-white rounded-2xl border border-slate-200/70 shadow-lg overflow-hidden grid lg:grid-cols-3">
-      <div className="lg:col-span-2 relative overflow-hidden bg-slate-100" style={{ aspectRatio: ASPECT }}>
-        <div
-          className="absolute inset-x-0 top-0 origin-top-left transition-transform duration-700 ease-in-out motion-reduce:transition-none"
-          style={{
-            aspectRatio: `${width} / ${height}`,
-            transform: `scale(${scale}) translate(-${percent(left, width)}, -${percent(viewTop, height)})`,
-          }}
-        >
-          <img src={imageSrc} alt="Screenshot of the page" className="block w-full h-full" />
-          {box && (
-            <div
-              className="absolute rounded-sm"
-              style={{
-                left: percent(box.x, width),
-                top: percent(box.y, height),
-                width: percent(box.w, width),
-                height: percent(box.h, height),
-                outline: `${3 / scale}px solid #e11d48`,
-                outlineOffset: `${3 / scale}px`,
-                boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.35)',
-              }}
-            />
-          )}
-        </div>
+      <div className="lg:col-span-2 relative">
+        <ScreenshotView src={imageSrc} alt="Screenshot of the page" width={width} height={height} box={box} top={top} />
         {top === null && (
           <p className="absolute bottom-3 left-3 rounded-lg bg-slate-900/85 text-white text-xs font-medium px-3 py-1.5">
             This is about the page as a whole

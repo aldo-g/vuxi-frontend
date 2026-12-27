@@ -6,12 +6,12 @@ import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import type { CaptureJob } from '../../types';
 
 const CAPTURE_ERROR_MESSAGES: Record<string, string> = {
-  bot_protection: 'This website is blocking automated access (bot protection or CAPTCHA). Try a different URL.',
+  bot_protection: 'This website is blocking automated access (bot protection or CAPTCHA). You can upload your own screenshots in the Processing step.',
   dns_error: 'Website not found. Check the URL is correct and the site is publicly accessible.',
   connection_error: 'Could not connect to the website. It may be down or temporarily unavailable.',
   timeout: 'The website took too long to respond. Please try again or try a different URL.',
-  no_urls: 'No pages could be discovered. The site may require login or block crawlers.',
-  unknown: 'Capture failed. Manual upload and tagging may be required.',
+  no_urls: 'No pages could be discovered. The site may require login or block crawlers. You can upload your own screenshots in the Processing step.',
+  unknown: 'Capture failed. You can upload your own screenshots in the Processing step.',
 };
 
 interface CaptureStatusProps {

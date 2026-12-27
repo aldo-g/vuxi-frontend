@@ -38,6 +38,7 @@ export interface AnalysisData {
   industry: string;
   captureJobId?: string;
   screenshots?: Screenshot[];
+  failedPages?: string[]; // could not be captured, so the user may upload them
   userId?: number; // Added userId field
 }
 
@@ -76,6 +77,7 @@ export interface CaptureJob {
   results?: {
     screenshots: Screenshot[];
     urls: string[];
+    failed?: Array<{ url: string; error: string }>;
     stats?: {
       screenshots?: {
         duration: number;

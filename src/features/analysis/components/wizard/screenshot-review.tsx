@@ -15,6 +15,7 @@ import type { Screenshot } from '@/types';
 
 export function ScreenshotReview({
   screenshots,
+  failedPages,
   captureJobId,
   organizationName,
   primaryGoal,
@@ -38,6 +39,9 @@ export function ScreenshotReview({
   // A recapture finishes long after the click, so it must not work from the list as it was then
   const latestScreenshots = useRef(screenshots);
   latestScreenshots.current = screenshots;
+
+  // Pages the capture could not open, until the user adds them
+  const missingPages = failedPages.filter((url) => !screenshots.some((s) => s.url === url));
 
   const handleSaveConfig = () => {
     updateAnalysisData({ organizationName: draftOrg, primaryGoal: draftGoal });
@@ -176,6 +180,22 @@ export function ScreenshotReview({
             <strong>The more pages the better.</strong> If anything looks incomplete, upload your own screenshots using the &quot;Add new page&quot; button below — a good mix of pages gives the AI a much fuller picture of your site.
           </p>
         </div>
+
+        {missingPages.length > 0 && (
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
+            <p className="text-sm text-amber-800 mb-3">
+              <strong>We couldn&apos;t open {missingPages.length === 1 ? 'this page' : 'these pages'}.</strong> The site may be blocking us. You can add your own screenshots, or carry on without.
+            </p>
+            <ul className="space-y-2">
+              {missingPages.map((url) => (
+                <li key={url} className="flex items-center justify-between gap-3">
+                  <span className="text-xs font-mono text-amber-900 truncate" title={url}>{url}</span>
+                  <Button variant="outline" size="sm" className="h-8 shrink-0" onClick={() => handleAddToPage(url)}>Upload screenshot</Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Screenshot Grid */}
         <div>

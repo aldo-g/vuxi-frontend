@@ -25,7 +25,7 @@ import remarkGfm from 'remark-gfm';
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { IssueWalkthrough, type Walkthrough } from "@/features/reports";
+import { CopyForDeveloper, IssueWalkthrough, type Walkthrough } from "@/features/reports";
 import { ExternalLink, FileText, Target as TargetIcon, CheckCircle2, AlertTriangleIcon, Info, ImageOff, MessageSquareHeart, X, ChevronLeft, ChevronRight, Bug } from "lucide-react";
 
 // --- Interfaces and Helper Functions ---
@@ -547,7 +547,8 @@ export default function PageAnalysisPage({ params, searchParams }: { params: { r
         {walkthrough && walkthroughImage && (
           <>
             <IssueWalkthrough walkthrough={walkthrough} imageSrc={walkthroughImage} />
-            <div className="print-hide text-center mb-10">
+            <div className="print-hide flex flex-wrap items-center justify-center gap-6 mb-10">
+              <CopyForDeveloper items={walkthrough.steps.map((step) => ({ ...step, url: pageData.url, imageUrl: walkthroughImage }))} />
               <button
                 type="button"
                 onClick={() => setShowFullAnalysis(!showFullAnalysis)}

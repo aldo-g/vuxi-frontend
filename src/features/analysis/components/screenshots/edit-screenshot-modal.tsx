@@ -7,7 +7,9 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { FILE_UPLOAD } from '@/lib/constants';
 import { recapturePage } from '@/lib/recapture';
+import { uploadScreenshot } from '@/lib/upload-screenshot';
 import type { Screenshot, ScreenshotData } from '@/types';
 
 interface EditScreenshotModalProps {
@@ -149,17 +151,7 @@ export function EditScreenshotModal({
     }
   };
 
-  const uploadFile = async (file: File) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('captureJobId', captureJobId);
-    const res = await fetch('/api/upload-screenshot', { method: 'POST', body: formData });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Upload failed');
-    }
-    return res.json();
-  };
+  const uploadFile = (file: File) => uploadScreenshot(file, captureJobId);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -529,7 +521,7 @@ export function EditScreenshotModal({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept={FILE_UPLOAD.ACCEPTED_TYPES.join(',')}
                 multiple={addToPageMode}
                 onChange={handleFileUpload}
                 className="hidden"

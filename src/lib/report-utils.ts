@@ -160,3 +160,28 @@ export const averageSectionScores = (report: unknown): Record<string, number> =>
     ])
   );
 };
+
+const MAX_RECHECKED_PER_PAGE = 10;
+
+/** What a new scan needs from the last report to say what was fixed. Null when that report has nothing to check. */
+export const getPreviousScan = (run: { id: number; finalReport: unknown } | null) => {
+  type Problem = { id?: string; url: string; title: string; problem: string; fix: string; status?: string };
+  const report = run?.finalReport as {
+    page_analyses?: Array<{ url: string; walkthrough?: { steps: Array<Problem & { previousId?: string }> } }>;
+    visitor_tasks?: Array<{ goal: string; success: string; outcome: string }>;
+    changes?: { problems: Problem[] };
+  } | null | undefined;
+  if (!run || !report) return null;
+
+  const steps = (report.page_analyses ?? []).flatMap((page) => (page.walkthrough?.steps ?? []).map((step) => ({ ...step, url: page.url })));
+  const covered = new Set(steps.map((step) => step.previousId));
+  // Problems that report carried over from the one before it, and that are not known to be fixed
+  const carriedOver = (report.changes?.problems ?? []).filter((problem) => problem.status !== 'fixed' && !covered.has(problem.id));
+
+  const perPage: Record<string, number> = {};
+  const problems = [...steps, ...carriedOver]
+    .filter(({ url }) => (perPage[url] = (perPage[url] ?? 0) + 1) <= MAX_RECHECKED_PER_PAGE)
+    .map(({ url, title, problem, fix }) => ({ url, title, problem, fix }));
+  const tasks = (report.visitor_tasks ?? []).map(({ goal, success, outcome }) => ({ goal, success, outcome }));
+  return problems.length || tasks.length ? { reportId: run.id, problems, tasks } : null;
+};

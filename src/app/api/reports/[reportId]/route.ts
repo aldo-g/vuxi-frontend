@@ -154,7 +154,8 @@ export async function GET(
         },
         current: { overall: run.overallScore, sections: averageSectionScores(run.finalReport) },
       },
-      reportData: run.finalReport,
+      // Only the owner sees what earlier reports said
+      reportData: isOwner ? run.finalReport : { ...(run.finalReport as object), changes: undefined },
       captureJobId: run.captureJobId,
       screenshots,
       screenshotsByUrl,
