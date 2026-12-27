@@ -65,11 +65,7 @@ function reducer(state: typeof memoryState, action: any): typeof memoryState {
       const { toastId } = action;
 
       if (toastId) {
-        dispatch({
-          type: "REMOVE_TOAST",
-          toastId: toastId,
-        });
-        return state; // ← EXPLICIT RETURN ADDED
+        return { ...state, toasts: state.toasts.filter((t) => t.id !== toastId) };
       } else {
         return {
           ...state,

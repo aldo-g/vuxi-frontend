@@ -7,6 +7,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
+import { recapturePage } from '@/lib/recapture';
 import type { Screenshot, ScreenshotData } from '@/types';
 
 interface EditScreenshotModalProps {
@@ -51,6 +52,8 @@ export function EditScreenshotModal({
   // Multi-upload state (addToPageMode)
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
 
+  // Lets a capture that outlives its modal session be ignored
+  const openCount = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -59,6 +62,7 @@ export function EditScreenshotModal({
   // Reset when modal opens
   useEffect(() => {
     if (!isOpen) return;
+    openCount.current++;
 
     setCaptureState('idle');
     setCapturedScreenshots([]);
@@ -128,53 +132,18 @@ export function EditScreenshotModal({
       return;
     }
 
+    const startedIn = openCount.current;
     setCaptureState('capturing');
     setCaptureError(null);
     setCapturedScreenshots([]);
 
     try {
-      const res = await fetch('/api/capture/refresh-page', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: urlToCapture, jobId: captureJobId }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: 'Capture failed' }));
-        throw new Error(err.error || 'Capture failed');
-      }
-
-      const data = await res.json();
-
-      const results: Screenshot[] = [
-        {
-          url: urlToCapture,
-          success: true,
-          data: {
-            url: urlToCapture,
-            filename: data.filename,
-            path: data.path,
-            timestamp: data.timestamp,
-            customPageName: customPageName.trim() || undefined,
-          },
-        },
-        ...(data.interactions ?? [])
-          .filter((i: { status: string }) => i.status === 'captured')
-          .map((i: { filename: string; path?: string }) => ({
-            url: urlToCapture,
-            success: true,
-            data: {
-              url: urlToCapture,
-              filename: i.filename,
-              path: i.path ?? `desktop/${i.filename}`,
-              timestamp: data.timestamp,
-            },
-          })),
-      ];
-
+      const results = await recapturePage(urlToCapture, captureJobId);
+      if (openCount.current !== startedIn) return;
       setCapturedScreenshots(results);
       setCaptureState('done');
     } catch (err) {
+      if (openCount.current !== startedIn) return;
       setCaptureError(err instanceof Error ? err.message : 'Capture failed');
       setCaptureState('error');
     }

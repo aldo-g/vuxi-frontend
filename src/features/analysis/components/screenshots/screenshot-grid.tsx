@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { Globe, ExternalLink, RefreshCw, Plus, Trash2 } from 'lucide-react';
 import { getScreenshotUrl, getPageDisplayName } from '@/lib/report-utils';
+import { recapturePage } from '@/lib/recapture';
+import { useToast } from '@/hooks/use-toast';
 import type { Screenshot } from '@/types';
 
 interface ScreenshotGridProps {
@@ -116,6 +118,7 @@ function PageGroup({
   onRefreshScreenshots,
 }: PageGroupProps) {
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const { toast } = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const primary = screenshots[primaryIndex];
   const url = primary.url;
@@ -125,26 +128,13 @@ function PageGroup({
     if (!captureJobId || isRefreshing) return;
     setIsRefreshing(true);
     try {
-      const res = await fetch('/api/capture/refresh-page', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, jobId: captureJobId }),
-      });
-      if (!res.ok) throw new Error('Refresh failed');
-      const data = await res.json();
-      const freshScreenshots: Screenshot[] = [
-        { url, success: true, data: { url, filename: data.filename, path: data.path, timestamp: data.timestamp } },
-        ...(data.interactions ?? [])
-          .filter((i: { status: string }) => i.status === 'captured')
-          .map((i: { filename: string; path?: string }) => ({
-            url,
-            success: true,
-            data: { url, filename: i.filename, path: i.path ?? `desktop/${i.filename}`, timestamp: data.timestamp },
-          })),
-      ];
-      onRefreshScreenshots?.(url, freshScreenshots);
+      onRefreshScreenshots?.(url, await recapturePage(url, captureJobId));
     } catch (err) {
-      console.error('Failed to refresh screenshot:', err);
+      toast({
+        title: 'Recapture failed',
+        description: err instanceof Error ? err.message : 'Please try again.',
+        variant: 'destructive',
+      });
     } finally {
       setIsRefreshing(false);
     }

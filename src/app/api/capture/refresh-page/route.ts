@@ -29,16 +29,12 @@ export async function POST(request: Request) {
     const response = await pipelineFetch('/api/capture/single', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, jobId }),
+      body: JSON.stringify({ url: validation.normalizedUrl, jobId }),
     });
 
-    if (!response.ok) {
-      const error = await response.text();
-      return NextResponse.json({ error }, { status: response.status });
-    }
-
-    const result = await response.json();
-    return NextResponse.json(result);
+    // { jobId } to poll at /api/capture/[jobId], or { error }
+    const result = await response.json().catch(() => ({ error: 'Capture service error' }));
+    return NextResponse.json(result, { status: response.status });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to refresh page';
     return NextResponse.json({ error: message }, { status: 500 });

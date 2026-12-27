@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -35,6 +35,9 @@ export function ScreenshotReview({
   const [draftOrg, setDraftOrg] = useState(organizationName);
   const [draftGoal, setDraftGoal] = useState(primaryGoal);
   const { toast } = useToast();
+  // A recapture finishes long after the click, so it must not work from the list as it was then
+  const latestScreenshots = useRef(screenshots);
+  latestScreenshots.current = screenshots;
 
   const handleSaveConfig = () => {
     updateAnalysisData({ organizationName: draftOrg, primaryGoal: draftGoal });
@@ -107,8 +110,16 @@ export function ScreenshotReview({
 
   const handleRefreshScreenshots = (url: string, newScreenshots: Screenshot[]) => {
     // Replace all screenshots for this URL with the freshly captured ones
-    const withoutOld = screenshots.filter((s) => s.url !== url);
-    updateAnalysisData({ screenshots: [...withoutOld, ...newScreenshots] });
+    const current = latestScreenshots.current;
+    const position = current.findIndex((s) => s.url === url);
+    if (position === -1) return; // page was deleted meanwhile
+    updateAnalysisData({
+      screenshots: [
+        ...current.slice(0, position),
+        ...newScreenshots,
+        ...current.slice(position).filter((s) => s.url !== url),
+      ],
+    });
   };
 
   const handleSaveScreenshot = (newScreenshots: Screenshot[]) => {
