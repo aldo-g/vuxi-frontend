@@ -25,6 +25,7 @@ import remarkGfm from 'remark-gfm';
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { IssueWalkthrough, type Walkthrough } from "@/features/reports";
 import { ExternalLink, FileText, Target as TargetIcon, CheckCircle2, AlertTriangleIcon, Info, ImageOff, MessageSquareHeart, X, ChevronLeft, ChevronRight, Bug } from "lucide-react";
 
 // --- Interfaces and Helper Functions ---
@@ -64,6 +65,7 @@ interface PageAnalysisDetail {
   detailed_analysis?: string;
   raw_analysis?: string;
   screenshot_path?: string;
+  walkthrough?: Walkthrough;
 }
 
 interface OverallSummary {
@@ -301,6 +303,7 @@ export default function PageAnalysisPage({ params, searchParams }: { params: { r
   const [activeTab, setActiveTab] = useState("tab-detailed");
   const [activeNestedTab, setActiveNestedTab] = useState("role-analysis");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [showFullAnalysis, setShowFullAnalysis] = useState(false);
   const [bugReportOpen, setBugReportOpen] = useState(false);
   const [bugMessage, setBugMessage] = useState("");
   const [bugSending, setBugSending] = useState(false);
@@ -514,6 +517,10 @@ export default function PageAnalysisPage({ params, searchParams }: { params: { r
     }
   }
 
+  // Reports made before walkthroughs existed open on the full analysis
+  const walkthrough = pageData.walkthrough;
+  const walkthroughImage = walkthrough && (walkthrough.imageUrl || reportData.screenshots?.[walkthrough.image]);
+
   return (
     <>
     <div className="min-h-screen bg-slate-50 p-4 sm:p-8">
@@ -537,6 +544,23 @@ export default function PageAnalysisPage({ params, searchParams }: { params: { r
           </a>
         </header>
         
+        {walkthrough && walkthroughImage && (
+          <>
+            <IssueWalkthrough walkthrough={walkthrough} imageSrc={walkthroughImage} />
+            <div className="print-hide text-center mb-10">
+              <button
+                type="button"
+                onClick={() => setShowFullAnalysis(!showFullAnalysis)}
+                aria-expanded={showFullAnalysis}
+                className="text-sm font-medium text-teal-700 hover:underline"
+              >
+                {showFullAnalysis ? 'Hide full analysis' : 'See full analysis'}
+              </button>
+            </div>
+          </>
+        )}
+
+        <div className={walkthroughImage && !showFullAnalysis ? 'screen-only-hidden' : ''}>
         {/* Main Content Grid */}
         <div className="grid lg:grid-cols-3 gap-8 mb-16">
           <div className="lg:col-span-2">
@@ -908,6 +932,7 @@ export default function PageAnalysisPage({ params, searchParams }: { params: { r
               )}
             </TabsContent>
           </Tabs>
+        </div>
         </div>
       </div>
     </div>

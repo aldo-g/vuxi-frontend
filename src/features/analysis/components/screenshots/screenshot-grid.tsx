@@ -241,6 +241,15 @@ interface ScreenshotThumbProps {
   canDelete: boolean;
 }
 
+// "001_x.com_index_05_mobile_open_menu.png" -> "Phone: menu"
+function getStateLabel(filename: string): string | null {
+  const [, phone, opened] = filename.match(/_\d{2}_(mobile_?)?(?:open_(.*))?\.png$/) ?? [];
+  if (!phone && opened === undefined) return null;
+  const control = opened?.replace(/_/g, ' ').trim();
+  if (opened === undefined) return 'Phone';
+  return `${phone ? 'Phone' : 'Opened'}: ${control || 'menu'}`;
+}
+
 function ScreenshotThumb({
   screenshot,
   index,
@@ -254,8 +263,8 @@ function ScreenshotThumb({
   const filename = screenshot.data?.filename ?? '';
   const label = screenshot.data?.customPageName
     ?? (filename.includes('baseline') || filename.includes('standard') ? 'Baseline'
-      : filename ? filename.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ')
-      : 'Screenshot');
+      : getStateLabel(filename) ?? (filename ? filename.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ')
+      : 'Screenshot'));
 
   return (
     <div className="flex-shrink-0 w-32 group/thumb relative">

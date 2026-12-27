@@ -30,7 +30,7 @@ import { ExternalLink, ChevronRight, Zap, Lightbulb, ListChecks, MapIcon, Palett
 
 // Migrated Components
 import { ExecutiveSummary, ReportShareButton, ScoreComparison } from "@/features/reports";
-import type { ScoreComparisonProps } from "@/features/reports";
+import type { ScoreComparisonProps, Walkthrough } from "@/features/reports";
 import { FormattedDate } from "@/components/common";
 
 // --- Interfaces from original Index.tsx ---
@@ -57,6 +57,7 @@ interface PageAnalysisDetail {
   detailed_analysis?: string;
   raw_analysis?: string;
   screenshot_path?: string;
+  walkthrough?: Walkthrough;
 }
 interface OverallSummary {
   executive_summary: string;
@@ -329,6 +330,7 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
     const { reportId } = params;
     const shareQuery = searchParams.share ? `?share=${encodeURIComponent(searchParams.share)}` : "";
     const [activeDetailedTab, setActiveDetailedTab] = useState("key-findings");
+    const [showDetails, setShowDetails] = useState(false);
     const [bugReportOpen, setBugReportOpen] = useState(false);
     const [bugMessage, setBugMessage] = useState("");
     const [bugSending, setBugSending] = useState(false);
@@ -521,6 +523,7 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
     if (!reportData) return <div className="min-h-screen flex items-center justify-center">No report data found.</div>;
 
     const { overall_summary } = reportData;
+    const hasWalkthroughs = pageAnalyses.some(page => page.walkthrough);
 
     async function handleSendIssue() {
         if (!bugMessage.trim() || bugSending) return;
@@ -637,7 +640,19 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
                 {reportData.comparison && <ScoreComparison {...reportData.comparison} />}
 
                 {/* Detailed tabs section */}
-                <section className="mt-10">
+                {hasWalkthroughs && (
+                    <div className="print-hide text-center">
+                        <button
+                            type="button"
+                            onClick={() => setShowDetails(!showDetails)}
+                            aria-expanded={showDetails}
+                            className="text-sm font-medium text-teal-700 hover:underline"
+                        >
+                            {showDetails ? "Hide detailed findings" : "See detailed findings"}
+                        </button>
+                    </div>
+                )}
+                <section className={`mt-10 ${hasWalkthroughs && !showDetails ? "screen-only-hidden" : ""}`}>
                     <h2 className="text-3xl font-bold text-slate-900 mb-8 tracking-tight">Detailed Findings</h2>
                     {Object.keys(parsedDetailedSections).filter(key => key !== 'executive-summary' && sectionDetails[key]).length > 0 ? (
                         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xl overflow-hidden">
@@ -700,7 +715,7 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
                     )}
                 </section>
 
-                <section className="mt-20 print-hide">
+                <section className={`${hasWalkthroughs && !showDetails ? "mt-10" : "mt-20"} print-hide`}>
                     <h2 className="text-3xl font-bold text-slate-900 mb-8 tracking-tight">Page-by-Page Analysis</h2>
                     <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-8">
                         {pageAnalyses.map((page) => (
@@ -727,7 +742,9 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
                                     </CardContent>
                                     <CardFooter className="p-6 pt-4 mt-auto border-t border-slate-100/90">
                                         <div className="text-sm font-semibold text-teal-600 group-hover:text-teal-800 flex items-center gap-1.5 transition-colors duration-300">
-                                            View Detailed Analysis
+                                            {page.walkthrough
+                                                ? `Walk through ${page.walkthrough.steps.length} problem${page.walkthrough.steps.length === 1 ? "" : "s"}`
+                                                : "View Detailed Analysis"}
                                             <ChevronRight className="h-4 w-4 transform transition-transform duration-300 group-hover:translate-x-1" />
                                         </div>
                                     </CardFooter>

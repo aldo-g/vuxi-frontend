@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
     if (storagePathsToDelete.length > 0) {
       supabase.storage
         .from('screenshots')
-        .remove(storagePathsToDelete)
+        .remove(storagePathsToDelete.flatMap((p) => [p, `${p}.elements.json`])) // element positions sit beside each image
         .then(({ error }) => {
           if (error) console.warn('Storage cleanup partial failure:', error.message);
         });

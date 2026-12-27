@@ -11,7 +11,7 @@ const supabase = createClient(
 async function deleteStorageFolder(folder: string) {
   const { data: files, error: listError } = await supabase.storage
     .from('screenshots')
-    .list(folder);
+    .list(folder, { limit: 1000 }); // the default of 100 is less than one large capture
 
   if (listError || !files || files.length === 0) return;
 
