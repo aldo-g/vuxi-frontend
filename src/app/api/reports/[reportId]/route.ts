@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/database';
+import { removePrivateCapture, withImageLinks } from '@/lib/private-images';
 import { PUBLIC_REPORT_IDS } from '@/lib/public-reports';
 import { averageSectionScores } from '@/lib/report-utils';
 import { getUserId } from '@/lib/session';
@@ -29,7 +30,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Report not found' }, { status: 404 });
     }
 
-    await prisma.$transaction(async (tx) => {
+    const captureStillUsed = await prisma.$transaction(async (tx) => {
       // Repeat analyses of the same capture show these screenshots too, so hand them over
       const sibling = run.captureJobId && (await tx.analysisRun.findFirst({
         where: { captureJobId: run.captureJobId, id: { not: id }, project: { userId } },
@@ -46,7 +47,13 @@ export async function DELETE(
         await tx.analyzedPage.deleteMany({ where: { runId: id } });
       }
       await tx.analysisRun.delete({ where: { id } });
+      return !!sibling;
     });
+
+    // Nothing else would ever delete these once the report is gone
+    if (run.captureJobId && !captureStillUsed) {
+      await removePrivateCapture(run.captureJobId).catch((err) => console.error('Failed to delete private screenshots:', err));
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {
@@ -142,7 +149,7 @@ export async function GET(
         })
       : null;
 
-    return NextResponse.json({
+    return NextResponse.json(await withImageLinks({
       isOwner,
       shareToken: isOwner ? run.shareToken : null,
       comparison: previousRun && {
@@ -167,7 +174,7 @@ export async function GET(
         primaryGoal: run.project.primaryGoal,
         industry: run.project.industry,
       },
-    });
+    }, run.captureJobId));
   } catch (error) {
     console.error('Failed to fetch report:', error);
     return NextResponse.json({ error: 'Failed to fetch report' }, { status: 500 });

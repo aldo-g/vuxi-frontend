@@ -87,7 +87,8 @@ export interface CaptureJob {
     };
   };
   error?: string;
-  errorType?: 'bot_protection' | 'dns_error' | 'connection_error' | 'timeout' | 'no_urls' | 'unknown';
+  errorType?: 'bot_protection' | 'dns_error' | 'connection_error' | 'timeout' | 'no_urls' | 'login_failed' | 'unknown';
+  loginImage?: string | null; // what we saw when a login failed
 }
 
 export interface AnalysisJob {

@@ -11,7 +11,9 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Loader2, CheckCircle2, AlertCircle, RefreshCw, Images } from 'lucide-react';
+import { isPrivateImage } from '@/lib/report-utils';
 import type { Screenshot } from '@/types';
+import type { SiteLogin } from '../../types';
 
 interface AnalysisWizardProps {
   onCancel?: () => void;
@@ -138,6 +140,7 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId, rescan }: Anal
     resetWizard,
   } = useWizardState(projectId);
 
+  const [login, setLogin] = useState<SiteLogin | null>(null);
   const [savedData, setSavedData] = useState<SavedScreenshotData | null>(null);
   // null = not decided yet, 'saved' = use existing, 'fresh' = recapture
   const [screenshotChoice, setScreenshotChoice] = useState<'saved' | 'fresh' | null>(null);
@@ -197,6 +200,8 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId, rescan }: Anal
 
   const handleRecapture = useCallback((data: SavedScreenshotData) => {
     updateAnalysisData(projectDetails(data));
+    // The last scan was logged in, so this one probably should be too
+    if (data.screenshots.some((s) => isPrivateImage(s.data?.storageUrl ?? ''))) setLogin({ loginUrl: '', username: '', password: '' });
     setScreenshotChoice('fresh');
   }, [updateAnalysisData]);
 
@@ -215,9 +220,11 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId, rescan }: Anal
   }, [isAnalyzing, analysisJob?.id]);
 
   const handleUrlNext = useCallback(async () => {
-    const success = await startCapture(analysisData.websiteUrl);
-    if (success) nextStep();
-  }, [analysisData.websiteUrl, startCapture, nextStep]);
+    const success = await startCapture(analysisData.websiteUrl, login);
+    if (!success) return;
+    setLogin((current) => current && { ...current, password: '' });
+    nextStep();
+  }, [analysisData.websiteUrl, login, startCapture, nextStep]);
 
   const handleProcessingNext = useCallback(() => {
     if (captureJob?.status === 'completed') nextStep();
@@ -235,6 +242,8 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId, rescan }: Anal
           <UrlInputStep
             websiteUrl={analysisData.websiteUrl}
             onUrlChange={(url) => updateAnalysisData({ websiteUrl: url })}
+            login={login}
+            onLoginChange={setLogin}
             onNext={handleUrlNext}
             onBack={onCancel ?? (() => {})}
             isLoading={isLoading}
@@ -273,6 +282,7 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId, rescan }: Anal
             captureJob={captureJob}
             onNext={handleProcessingNext}
             onBack={previousStep}
+            onRetryLogin={() => goToStep(1)}
             error={error}
             onManualUpload={handleManualUpload}
           />

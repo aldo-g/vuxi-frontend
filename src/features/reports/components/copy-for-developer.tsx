@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ClipboardCopy } from 'lucide-react';
+import { isPrivateImage } from '@/lib/report-utils';
 
 export interface DeveloperItem {
   title: string;
@@ -18,7 +19,7 @@ const toText = (items: DeveloperItem[]) => items.map((item, i) => [
   `Problem: ${item.problem}`,
   `Change: ${item.fix}`,
   item.rewording && `Text now: "${item.rewording.from}"\nChange to: "${item.rewording.to}"`,
-  item.imageUrl && `Screenshot: ${item.imageUrl}`,
+  item.imageUrl && !isPrivateImage(item.imageUrl) && `Screenshot: ${item.imageUrl}`,
 ].filter(Boolean).join('\n')).join('\n\n');
 
 export function CopyForDeveloper({ items }: { items: DeveloperItem[] }) {

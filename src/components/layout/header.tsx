@@ -17,6 +17,7 @@
 
 import Link from "next/link";
 import { UserNav } from "./user-nav";
+import { Logo } from "@/components/common/logo";
 
 interface HeaderProps {
   title?: string;
@@ -27,8 +28,8 @@ export function Header({ title = "Dashboard", showUserNav = true }: HeaderProps)
   return (
     <header className="sticky top-0 z-10 flex items-center justify-between h-16 px-4 border-b bg-background sm:px-6">
       <div className="flex items-center gap-4">
-        <Link href="/" className="text-xl font-bold">
-          Vuxi
+        <Link href="/" className="inline-flex items-center">
+          <Logo className="h-9" />
         </Link>
         {title && (
           <>

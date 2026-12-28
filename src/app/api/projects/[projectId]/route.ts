@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import prisma from '@/lib/database';
+import { removePrivateCapture } from '@/lib/private-images';
 import { getUserId } from '@/lib/session';
 
 const supabase = createClient(
@@ -63,7 +64,7 @@ export async function DELETE(
     });
 
     // Delete screenshot files from storage after DB records are gone
-    await Promise.all(captureJobIds.map(jobId => deleteStorageFolder(`job_${jobId}`)));
+    await Promise.all(captureJobIds.flatMap(jobId => [deleteStorageFolder(`job_${jobId}`), removePrivateCapture(jobId)]));
 
     return NextResponse.json({ success: true });
   } catch (error) {

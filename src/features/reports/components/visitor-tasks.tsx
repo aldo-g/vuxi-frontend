@@ -33,7 +33,7 @@ function Outcome({ task }: { task: VisitorTask }) {
   );
 }
 
-export function VisitorTasks({ tasks }: { tasks: VisitorTask[] }) {
+export function VisitorTasks({ tasks, loggedIn }: { tasks: VisitorTask[]; loggedIn?: boolean }) {
   const [taskIndex, setTaskIndex] = useState(() => Math.max(0, tasks.findIndex((task) => task.outcome === 'stuck')));
   const [stepIndex, setStepIndex] = useState(0);
   const task = tasks[taskIndex];
@@ -44,7 +44,7 @@ export function VisitorTasks({ tasks }: { tasks: VisitorTask[] }) {
     <section className="mb-10">
       <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Can visitors do what they came for?</h2>
       <p className="text-slate-600 mt-1 mb-5">
-        We sent an AI visitor to your live site to find out. It can look and click, but it never sends forms or buys anything.
+        We {loggedIn ? 'logged an AI visitor in to' : 'sent an AI visitor to'} your live site to find out. It can look and click, but it never sends forms or buys anything.
       </p>
 
       <div className="grid sm:grid-cols-3 gap-3 mb-4">

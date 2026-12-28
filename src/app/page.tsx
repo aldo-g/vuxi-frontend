@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Globe, ScanSearch, Sparkles, ClipboardList, ChevronRight } from 'lucide-react';
 import { UserNav } from '@/components/layout/user-nav';
+import { Logo } from '@/components/common/logo';
 import { API_ENDPOINTS } from '@/lib/constants';
 
 interface PublicReport {
@@ -39,8 +40,8 @@ function VuxiLandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-6">
             <div className="flex items-center">
-              <Link href="/" className="text-3xl font-bold text-slate-900 tracking-tight">
-                Vuxi
+              <Link href="/" className="inline-flex items-center">
+                <Logo className="h-11" />
               </Link>
             </div>
             <nav className="hidden md:flex space-x-8 items-center">

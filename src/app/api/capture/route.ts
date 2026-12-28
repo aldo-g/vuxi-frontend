@@ -11,7 +11,7 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { baseUrl, options } = body;
+    const { baseUrl, options, login } = body;
 
     if (!baseUrl) {
       return NextResponse.json({ error: 'baseUrl is required' }, { status: 400 });
@@ -22,10 +22,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: validation.error || 'Invalid URL' }, { status: 400 });
     }
 
+    let loginUrl: string | undefined;
+    if (login) {
+      const filledIn = [login.loginUrl, login.username, login.password].every((value) => typeof value === 'string' && value && value.length <= 500);
+      if (!filledIn) {
+        return NextResponse.json({ error: 'Please fill in the login page, username and password' }, { status: 400 });
+      }
+      const page = validateAndNormalizeUrl(login.loginUrl);
+      if (!page.isValid) {
+        return NextResponse.json({ error: `Login page: ${page.error}` }, { status: 400 });
+      }
+      if (!page.normalizedUrl.toLowerCase().startsWith('https://')) {
+        return NextResponse.json({ error: 'The login page address must start with https://, so the password is sent safely' }, { status: 400 });
+      }
+      loginUrl = page.normalizedUrl;
+    }
+
     const response = await pipelineFetch('/api/capture', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ baseUrl: validation.normalizedUrl, options }),
+      body: JSON.stringify({
+        baseUrl: validation.normalizedUrl,
+        options,
+        ...(login && { login: { loginUrl, username: login.username, password: login.password } }),
+      }),
     });
 
     if (!response.ok) {

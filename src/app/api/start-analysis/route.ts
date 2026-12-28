@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/lib/database";
 import { CREDITS_PER_ANALYSIS, failAnalysisRun } from "@/lib/analysis-runs";
 import { pipelineFetch } from "@/lib/pipeline";
+import { withoutImageLinks } from "@/lib/private-images";
 import { getPreviousScan } from "@/lib/report-utils";
 import { getUserId } from "@/lib/session";
 import { validateAndNormalizeUrl } from "@/lib/validations";
@@ -13,7 +14,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
 
-  const body = await request.json().catch(() => null);
+  const body = withoutImageLinks(await request.json().catch(() => null));
   const analysisData = body?.analysisData;
   const captureJobId = body?.captureJobId;
   if (!analysisData || typeof captureJobId !== "string" || !captureJobId) {

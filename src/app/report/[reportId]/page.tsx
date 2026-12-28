@@ -92,6 +92,7 @@ interface ReportData {
   // Missing from reports made before these existed
   top_problems?: TopProblem[];
   visitor_tasks?: VisitorTask[];
+  logged_in?: boolean;
   changes?: ScanChangesData;
   project?: {
     id?: number;
@@ -610,7 +611,7 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
                         pageHref={(pageId) => `/report/${reportId}/page/${pageId}${shareQuery}`}
                     />
                 )}
-                {!!reportData.visitor_tasks?.length && <VisitorTasks tasks={reportData.visitor_tasks} />}
+                {!!reportData.visitor_tasks?.length && <VisitorTasks tasks={reportData.visitor_tasks} loggedIn={reportData.logged_in} />}
 
                 <section className="grid lg:grid-cols-3 gap-6 mb-10">
                     <div className="lg:col-span-2 flex flex-col">

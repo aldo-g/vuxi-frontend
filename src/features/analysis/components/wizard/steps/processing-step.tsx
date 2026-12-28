@@ -26,16 +26,20 @@ interface ProcessingStepProps {
   captureJob: CaptureJob | null;
   onNext: () => void;
   onBack: () => void;
+  onRetryLogin: () => void;
   error?: string | null;
   onManualUpload?: (screenshots: Screenshot[], captureJobId: string) => void;
 }
 
-export function ProcessingStep({ captureJob, onNext, onBack, error, onManualUpload }: ProcessingStepProps) {
+export function ProcessingStep({ captureJob, onNext, onBack, onRetryLogin, error, onManualUpload }: ProcessingStepProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadedFiles, setUploadedFiles] = useState<{ file: File; preview: string; page: string }[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showUploader, setShowUploader] = useState(false);
+
+  // Uploads that replace a logged-in scan show the same private pages
+  const loginFailed = captureJob?.errorType === 'login_failed';
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -66,7 +70,7 @@ export function ProcessingStep({ captureJob, onNext, onBack, error, onManualUplo
       const captureJobId = `manual-${crypto.randomUUID()}`;
       const screenshots = await Promise.all(uploadedFiles.map(async ({ file, page }): Promise<Screenshot> => {
         const url = page.trim() || file.name;
-        const { filename, path, storageUrl, timestamp } = await uploadScreenshot(file, captureJobId);
+        const { filename, path, storageUrl, timestamp } = await uploadScreenshot(file, captureJobId, loginFailed);
         const customPageName = /^https?:/i.test(url) ? undefined : url;
         return { url, success: true, data: { url, filename, path, storageUrl, timestamp, customPageName, isCustom: true } };
       }));
@@ -138,9 +142,15 @@ export function ProcessingStep({ captureJob, onNext, onBack, error, onManualUplo
                     {error || captureJob.error || 'Capture failed. Please try again.'}
                   </p>
                 </div>
+                {captureJob.loginImage && (
+                  <figure>
+                    <img src={captureJob.loginImage} alt="The site when the login failed" className="w-full rounded border border-red-200" />
+                    <figcaption className="text-xs text-red-700 mt-1">What we saw when the login failed</figcaption>
+                  </figure>
+                )}
                 <div className="flex gap-2 flex-wrap">
-                  <Button onClick={onBack} variant="outline" size="sm">
-                    Try a Different URL
+                  <Button onClick={loginFailed ? onRetryLogin : onBack} variant="outline" size="sm">
+                    {loginFailed ? 'Change the Login' : 'Try a Different URL'}
                   </Button>
                   {onManualUpload && (
                     <Button

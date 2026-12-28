@@ -4,13 +4,22 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Globe, Loader2, ArrowRight, AlertCircle } from 'lucide-react';
-import type { UrlStepProps } from '../../../types';
+import type { SiteLogin, UrlStepProps } from '../../../types';
+
+const LOGIN_FIELDS: Array<{ key: keyof SiteLogin; label: string; type: string; placeholder?: string }> = [
+  { key: 'loginUrl', label: 'Login page address', type: 'text', placeholder: 'https://example.com/login' },
+  { key: 'username', label: 'Email or username', type: 'text' },
+  { key: 'password', label: 'Password', type: 'password' },
+];
 
 export function UrlInputStep({ 
   websiteUrl, 
   onUrlChange, 
+  login,
+  onLoginChange,
   onNext, 
   isLoading, 
   error 
@@ -44,6 +53,47 @@ export function UrlInputStep({
           </p>
         </div>
 
+        <div className="rounded-lg border border-slate-200 p-4 space-y-4">
+          <div className="flex items-center gap-3">
+            <Checkbox
+              id="needs-login"
+              checked={!!login}
+              onCheckedChange={(checked) => onLoginChange(checked === true ? { loginUrl: '', username: '', password: '' } : null)}
+            />
+            <Label htmlFor="needs-login" className="text-sm font-medium cursor-pointer">I want to scan pages behind a login</Label>
+          </div>
+          {login && (
+            <>
+              <p className="text-sm text-slate-600">
+                <strong>Use a test account</strong> without real customer data: screenshots of its pages are sent to our AI.
+                We don&apos;t save the password, and we block anything that would change the account.
+              </p>
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-2 text-amber-800">
+                <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                <p className="text-sm">
+                  <strong>Turn off two-step login (MFA) on the test account first, or the scan won&apos;t work.</strong> That includes codes by
+                  text, email or app, and passkeys. The account also needs its own password: we can&apos;t use &quot;Sign in with Google&quot; or
+                  similar. Leave these protections on for your real accounts.
+                </p>
+              </div>
+              {LOGIN_FIELDS.map(({ key, label, type, placeholder }) => (
+                <div key={key} className="space-y-2">
+                  <Label htmlFor={`login-${key}`} className="text-sm font-medium">{label}</Label>
+                  <Input
+                    id={`login-${key}`}
+                    type={type}
+                    placeholder={placeholder}
+                    value={login[key]}
+                    // Browsers would fill in the user's Vuxi login here
+                    autoComplete={type === 'password' ? 'new-password' : 'off'}
+                    onChange={(e) => onLoginChange({ ...login, [key]: e.target.value })}
+                  />
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+
         {error && (
           <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-700">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -53,7 +103,7 @@ export function UrlInputStep({
 
         <Button 
           onClick={onNext}
-          disabled={!websiteUrl || isLoading}
+          disabled={!websiteUrl || isLoading || (!!login && !(login.loginUrl && login.username && login.password))}
           className="w-full btn-atmo text-white py-3"
           size="lg"
         >

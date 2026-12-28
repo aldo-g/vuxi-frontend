@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { canUseCaptureJob } from '@/lib/analysis-runs';
 import { FILE_UPLOAD } from '@/lib/constants';
+import { hasPrivateImages, uploadPrivateImage, withImageLinks } from '@/lib/private-images';
 import { getUserId } from '@/lib/session';
 
 const supabase = createClient(
@@ -50,6 +51,24 @@ export async function POST(request: NextRequest) {
     const storagePath = `job_${captureJobId}/${filename}`;
 
     const bytes = await file.arrayBuffer();
+    const uploaded = {
+      success: true,
+      filename,
+      path: storagePath,
+      size: file.size,
+      type: file.type,
+      timestamp: new Date().toISOString(),
+    };
+
+    if (formData.get('private') === 'true' || (await hasPrivateImages(captureJobId))) {
+      const { error, url } = await uploadPrivateImage(storagePath, Buffer.from(bytes), file.type);
+      if (error) {
+        console.error('Supabase upload error:', error);
+        return NextResponse.json({ error: 'Failed to upload to storage' }, { status: 500 });
+      }
+      return NextResponse.json(await withImageLinks({ ...uploaded, storageUrl: url }, captureJobId));
+    }
+
     const { error } = await supabase.storage
       .from('screenshots')
       .upload(storagePath, Buffer.from(bytes), { contentType: file.type, upsert: true });
@@ -63,15 +82,7 @@ export async function POST(request: NextRequest) {
       .from('screenshots')
       .getPublicUrl(storagePath);
 
-    return NextResponse.json({
-      success: true,
-      filename,
-      path: storagePath,
-      storageUrl: publicUrl,
-      size: file.size,
-      type: file.type,
-      timestamp: new Date().toISOString(),
-    });
+    return NextResponse.json({ ...uploaded, storageUrl: publicUrl });
 
   } catch (error) {
     console.error('Error uploading screenshot:', error);

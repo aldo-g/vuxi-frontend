@@ -91,6 +91,9 @@ export const getScreenshotUrl = (screenshot: Screenshot, jobId: string): string 
   return `${baseUrl}/desktop/placeholder.png`;
 };
 
+/** Screenshots of a scan behind a login: their links expire, so they are no use to someone else. */
+export const isPrivateImage = (url: string) => url.includes('/screenshots-private/');
+
 // Text formatting utilities
 export const formatSectionName = (key: string): string => {
   return key.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
@@ -170,6 +173,7 @@ export const getPreviousScan = (run: { id: number; finalReport: unknown } | null
     page_analyses?: Array<{ url: string; walkthrough?: { steps: Array<Problem & { previousId?: string }> } }>;
     visitor_tasks?: Array<{ goal: string; success: string; outcome: string }>;
     changes?: { problems: Problem[] };
+    logged_in?: boolean;
   } | null | undefined;
   if (!run || !report) return null;
 
@@ -183,5 +187,5 @@ export const getPreviousScan = (run: { id: number; finalReport: unknown } | null
     .filter(({ url }) => (perPage[url] = (perPage[url] ?? 0) + 1) <= MAX_RECHECKED_PER_PAGE)
     .map(({ url, title, problem, fix }) => ({ url, title, problem, fix }));
   const tasks = (report.visitor_tasks ?? []).map(({ goal, success, outcome }) => ({ goal, success, outcome }));
-  return problems.length || tasks.length ? { reportId: run.id, problems, tasks } : null;
+  return problems.length || tasks.length ? { reportId: run.id, problems, tasks, loggedIn: !!report.logged_in } : null;
 };

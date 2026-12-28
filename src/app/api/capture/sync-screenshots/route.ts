@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import prisma from '@/lib/database';
+import { privateImagePath, removePrivateImages, withoutImageLinks } from '@/lib/private-images';
 import { getUserId } from '@/lib/session';
 import type { Screenshot } from '@/types';
 
@@ -33,7 +34,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { captureJobId, screenshots }: SyncBody = await request.json();
+    const { captureJobId, screenshots }: SyncBody = withoutImageLinks(await request.json());
 
     if (!captureJobId || !Array.isArray(screenshots)) {
       return NextResponse.json({ error: 'captureJobId and screenshots are required' }, { status: 400 });
@@ -70,13 +71,19 @@ export async function POST(request: NextRequest) {
 
     // Collect storage paths to delete (pages removed entirely + screenshots removed from kept pages)
     const storagePathsToDelete: string[] = [];
+    const privatePathsToDelete: string[] = [];
+    const collect = (storageUrl: string) => {
+      const publicPath = storagePathFromUrl(storageUrl, captureJobId);
+      const privatePath = privateImagePath(storageUrl, captureJobId);
+      if (publicPath) storagePathsToDelete.push(publicPath);
+      if (privatePath) privatePathsToDelete.push(privatePath);
+    };
 
     for (const page of run.analyzedPages) {
       if (!incomingUrls.has(page.url)) {
         // Entire page removed — collect all its screenshot storage paths
         for (const s of page.screenshots) {
-          const p = storagePathFromUrl(s.storageUrl, captureJobId);
-          if (p) storagePathsToDelete.push(p);
+          collect(s.storageUrl);
         }
       } else {
         // Page kept — collect paths for screenshots that aren't in the incoming list
@@ -87,8 +94,7 @@ export async function POST(request: NextRequest) {
         );
         for (const s of page.screenshots) {
           if (!incomingStorageUrls.has(s.storageUrl)) {
-            const p = storagePathFromUrl(s.storageUrl, captureJobId);
-            if (p) storagePathsToDelete.push(p);
+            collect(s.storageUrl);
           }
         }
       }
@@ -150,6 +156,8 @@ export async function POST(request: NextRequest) {
     });
 
     // Clean up deleted screenshots from storage (best-effort, non-blocking)
+    removePrivateImages(privatePathsToDelete.flatMap((p) => [p, `${p}.elements.json`]))
+      .catch((error) => console.warn('Private storage cleanup failure:', error.message));
     if (storagePathsToDelete.length > 0) {
       supabase.storage
         .from('screenshots')

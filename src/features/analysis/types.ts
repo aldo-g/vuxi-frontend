@@ -36,7 +36,17 @@ export interface StepProps {
   error?: string | null;
 }
 
+/** Kept apart from AnalysisData, which is saved in the browser and the database. */
+export interface SiteLogin {
+  loginUrl: string;
+  username: string;
+  password: string;
+}
+
 export interface UrlStepProps extends StepProps {
+  /** null when the scan needs no login */
+  login: SiteLogin | null;
+  onLoginChange: (login: SiteLogin | null) => void;
   websiteUrl: string;
   onUrlChange: (url: string) => void;
 }

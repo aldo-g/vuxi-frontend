@@ -25,7 +25,8 @@ import type {
   AnalysisData,
   CaptureJob,
   AnalysisJob,
-  SaveCaptureRequest
+  SaveCaptureRequest,
+  SiteLogin
 } from '../types';
 
 const DRAFT_STORAGE_KEY = 'vuxi_wizard_draft';
@@ -375,7 +376,7 @@ export function useWizardState(projectId?: number) {
   }, [state.analysisJob?.id, state.analysisData.captureJobId, setAnalysisJob, setAnalyzing, setCurrentStep, setError]);
 
   // Start capture
-  const startCapture = useCallback(async (url: string): Promise<boolean> => {
+  const startCapture = useCallback(async (url: string, login: SiteLogin | null = null): Promise<boolean> => {
     const validation = validateAndNormalizeUrl(url);
     
     if (!validation.isValid) {
@@ -396,6 +397,7 @@ export function useWizardState(projectId?: number) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           baseUrl: validation.normalizedUrl,
+          login,
           options: {
             maxPages: 10,
             timeout: 15000,
@@ -406,8 +408,8 @@ export function useWizardState(projectId?: number) {
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Failed to start capture process: ${errorText}`);
+        const { error: reason } = await response.json().catch(() => ({ error: '' }));
+        throw new Error(reason || 'Could not start the scan. Please try again.');
       }
 
       const result = await response.json();

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { canUseCaptureJob } from '@/lib/analysis-runs';
 import { CaptureService } from '@/lib/capture-service';
+import { withoutImageLinks } from '@/lib/private-images';
 import { getUserId } from '@/lib/session';
 import { SaveCaptureRequest } from '@/types';
 
@@ -11,7 +12,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body: SaveCaptureRequest = await request.json();
+    const body: SaveCaptureRequest = withoutImageLinks(await request.json());
     
     // Validate required fields
     if (!body.analysisData || !body.captureJobId) {

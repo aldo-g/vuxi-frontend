@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import * as jose from 'jose';
 import prisma from '@/lib/database';
+import { withImageLinks } from '@/lib/private-images';
 
 export async function GET(
   _req: Request,
@@ -80,7 +81,7 @@ export async function GET(
 
     return NextResponse.json({
       project,
-      screenshots,
+      screenshots: await withImageLinks(screenshots, latestRun.captureJobId),
       captureJobId: latestRun.captureJobId,
     });
   } catch (error) {
