@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import * as jose from "jose";
 import prisma from "@/lib/database";
+import { sendVerificationEmail } from "@/lib/email";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { MIN_PASSWORD_LENGTH } from "@/lib/validations";
 
 export async function POST(request: Request) {
   try {
@@ -11,6 +14,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
     }
 
+    if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
+      return NextResponse.json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.` }, { status: 400 });
+    }
+    const limited = await rateLimit(`register:${clientIp(request)}`, 10, 60);
+    if (limited) return limited;
+
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
@@ -18,8 +27,9 @@ export async function POST(request: Request) {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const user = await prisma.user.create({
-      data: { Name: name ?? null, email, passwordHash, credits: 1 },
+      data: { Name: name ?? null, email, passwordHash }, // the free credit comes once the email address is confirmed
     });
+    await sendVerificationEmail(user).catch((err) => console.error("Failed to send verification email:", err));
 
     const secret = new TextEncoder().encode(process.env.JWT_SECRET!);
     const token = await new jose.SignJWT({ userId: user.id, email: user.email })

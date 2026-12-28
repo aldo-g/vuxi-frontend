@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import * as jose from "jose";
 import prisma from "@/lib/database";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
@@ -10,6 +11,11 @@ export async function POST(request: Request) {
     if (!email || !password) {
       return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
     }
+
+    const ip = clientIp(request);
+    const limited =
+      (await rateLimit(`login:${ip}`, 100, 15)) ?? (await rateLimit(`login:${ip}:${String(email).toLowerCase()}`, 10, 15));
+    if (limited) return limited;
 
     const user = await prisma.user.findUnique({ where: { email } });
     if (!user || !user.passwordHash) {

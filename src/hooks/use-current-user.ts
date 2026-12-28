@@ -9,6 +9,7 @@ interface User {
   email: string;
   credits: number;
   surveyCompletedAt: string | null;
+  emailVerified: string | null;
 }
 
 export function useCurrentUser() {

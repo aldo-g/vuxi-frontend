@@ -35,6 +35,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Survey already completed." }, { status: 409 });
     }
 
+    // The questions are about a report. Without this, the credit could be had without confirming an email address.
+    const report = await prisma.analysisRun.findFirst({ where: { status: "completed", project: { userId } }, select: { id: true } });
+    if (!report) {
+      return NextResponse.json({ error: "Please run an analysis first." }, { status: 403 });
+    }
+
     const body = await request.json();
     const {
       previousFeedbackMethods,

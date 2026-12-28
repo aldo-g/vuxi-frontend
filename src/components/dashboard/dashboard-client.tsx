@@ -9,6 +9,8 @@ import { FormattedDate } from '@/components/common';
 import { QuickActions, DashboardStats } from '@/components/dashboard';
 import { NoCreditsDialog } from './no-credits-dialog';
 import { PostReportSurveyModal } from './post-report-survey-modal';
+import { VerifyEmailBanner } from './verify-email-banner';
+import { Switch } from '@/components/ui/switch';
 import { useCurrentUser } from '@/hooks/use-current-user';
 import Link from 'next/link';
 
@@ -26,6 +28,7 @@ interface Project {
   orgName?: string | null;
   orgPurpose?: string | null;
   createdAt: string | Date;
+  nextRescanAt?: string | Date | null;
   analysisRuns?: AnalysisRun[];
 }
 
@@ -201,12 +204,34 @@ function ProjectCard({ project, onDeleted, userCredits }: {
   const [runs, setRuns] = useState<AnalysisRun[]>(project.analysisRuns || []);
   const [noCreditsOpen, setNoCreditsOpen] = useState(false);
   const [credits, setCredits] = useState(userCredits);
+  const [nextRescanAt, setNextRescanAt] = useState(project.nextRescanAt ?? null);
+  const [rescanSaving, setRescanSaving] = useState(false);
+  const [rescanError, setRescanError] = useState('');
 
   React.useEffect(() => { setCredits(userCredits); }, [userCredits]);
 
   const latestCompletedRun = runs.find(run => run.status === 'completed');
   const reportHref = latestCompletedRun ? `/report/${latestCompletedRun.id}` : null;
   const hasMultipleRuns = runs.length > 1;
+
+  const handleRescanChange = async (monthlyRescan: boolean) => {
+    setRescanSaving(true);
+    setRescanError('');
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ monthlyRescan }),
+      });
+      const data = await res.json();
+      if (res.ok) setNextRescanAt(data.nextRescanAt);
+      else setRescanError(data.error);
+    } catch {
+      setRescanError('Something went wrong. Please try again.');
+    } finally {
+      setRescanSaving(false);
+    }
+  };
 
   const handleRunDeleted = async (runId: number) => {
     const res = await fetch(`/api/reports/${runId}`, { method: 'DELETE' });
@@ -256,6 +281,19 @@ function ProjectCard({ project, onDeleted, userCredits }: {
               )}
               <ScoreTrend runs={runs} />
             </div>
+            {latestCompletedRun && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <Switch
+                  id={`rescan-${project.id}`}
+                  checked={!!nextRescanAt}
+                  onCheckedChange={handleRescanChange}
+                  disabled={rescanSaving}
+                />
+                <label htmlFor={`rescan-${project.id}`}>Re-scan every month (1 credit each)</label>
+                {nextRescanAt && <span>· Next: <FormattedDate dateString={nextRescanAt} /></span>}
+                {rescanError && <span role="alert" className="text-red-600">{rescanError}</span>}
+              </div>
+            )}
           </div>
 
           {/* Right side - Status + View Report + Delete */}
@@ -496,7 +534,7 @@ export function DashboardClient({ projects: initialProjects = [] }: DashboardCli
             </p>
           </div>
           {/* Survey notification bell — shown when survey not yet completed */}
-          {!userLoading && user && !user.surveyCompletedAt && !surveyOpen && (
+          {!userLoading && user && !user.surveyCompletedAt && !surveyOpen && stats.completedAnalyses > 0 && (
             <button
               onClick={() => setSurveyOpen(true)}
               className="relative flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:border-slate-300 px-3 py-2 rounded-lg shadow-sm transition-colors"
@@ -510,6 +548,8 @@ export function DashboardClient({ projects: initialProjects = [] }: DashboardCli
             </button>
           )}
         </div>
+
+        {user && !user.emailVerified && user.credits === 0 && projects.length === 0 && <VerifyEmailBanner email={user.email} />}
 
         {/* Stats Section */}
         <DashboardStats stats={stats} />

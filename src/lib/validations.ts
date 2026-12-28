@@ -125,6 +125,8 @@ export const validateEmail = (email: string): boolean => {
   return emailRegex.test(email);
 };
 
+export const MIN_PASSWORD_LENGTH = 8;
+
 // Password validation
 export const validatePassword = (password: string): { 
   isValid: boolean; 
@@ -132,8 +134,8 @@ export const validatePassword = (password: string): {
 } => {
   const errors: string[] = [];
   
-  if (password.length < 8) {
-    errors.push('Password must be at least 8 characters long');
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    errors.push(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`);
   }
   
   if (!/[A-Z]/.test(password)) {

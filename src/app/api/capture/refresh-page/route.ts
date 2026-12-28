@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { canUseCaptureJob } from '@/lib/analysis-runs';
 import { pipelineFetch } from '@/lib/pipeline';
+import { rateLimit } from '@/lib/rate-limit';
 import { getUserId } from '@/lib/session';
 import { validateAndNormalizeUrl } from '@/lib/validations';
 
@@ -25,6 +26,9 @@ export async function POST(request: Request) {
     if (!validation.isValid) {
       return NextResponse.json({ error: validation.error || 'Invalid URL' }, { status: 400 });
     }
+
+    const limited = await rateLimit(`recapture:${userId}`, 30, 60);
+    if (limited) return limited;
 
     const response = await pipelineFetch('/api/capture/single', {
       method: 'POST',

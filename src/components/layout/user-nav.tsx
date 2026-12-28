@@ -179,8 +179,8 @@ export function UserNav() {
             </p>
             <p className="text-sm text-muted-foreground">
               Don&apos;t have a voucher code? Email{' '}
-              <a href="mailto:alstairegrant@pm.me" className="text-primary underline underline-offset-4">
-                alstairegrant@pm.me
+              <a href="mailto:alastairegrant@pm.me" className="text-primary underline underline-offset-4">
+                alastairegrant@pm.me
               </a>{' '}
               to request one.
             </p>

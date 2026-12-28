@@ -44,7 +44,7 @@ function VuxiLandingPage() {
                 <Logo className="h-11" />
               </Link>
             </div>
-            <nav className="hidden md:flex space-x-8 items-center">
+            <nav className="flex gap-2 md:gap-8 items-center">
               {isLoggedIn ? (
                 <>
                   <Link href="/dashboard">
@@ -84,7 +84,7 @@ function VuxiLandingPage() {
 
             {/* Step flow */}
             <h2 className="sr-only">How it works</h2>
-            <div className="grid grid-cols-4 gap-0 mt-12 mb-10">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-y-10 mt-12 mb-10">
               {[
                 {
                   icon: <Globe className="h-7 w-7 text-slate-900" />,
@@ -108,8 +108,8 @@ function VuxiLandingPage() {
                 },
               ].map((step, i, arr) => (
                 <div key={i} className="flex flex-col items-center text-center px-4">
-                  <div className="flex items-center w-full mb-5">
-                    <div className={`flex-1 h-0.5 ${i === 0 ? 'invisible' : 'bg-slate-200'}`} />
+                  <div className="flex items-center justify-center w-full mb-5">
+                    <div className={`hidden lg:block flex-1 h-0.5 ${i === 0 ? 'invisible' : 'bg-slate-200'}`} />
                     <div className="relative flex-shrink-0">
                       <div className="w-16 h-16 rounded-2xl bg-white border-2 border-slate-900 flex items-center justify-center shadow-sm">
                         {step.icon}
@@ -118,7 +118,7 @@ function VuxiLandingPage() {
                         {i + 1}
                       </span>
                     </div>
-                    <div className={`flex-1 h-0.5 ${i === arr.length - 1 ? 'invisible' : 'bg-slate-200'}`} />
+                    <div className={`hidden lg:block flex-1 h-0.5 ${i === arr.length - 1 ? 'invisible' : 'bg-slate-200'}`} />
                   </div>
                   <h3 className="text-base font-bold text-slate-900 mb-2">{step.title}</h3>
                   <p className="text-sm text-slate-500 leading-relaxed">{step.description}</p>

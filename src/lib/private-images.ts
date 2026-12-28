@@ -65,8 +65,14 @@ export async function removePrivateImages(paths: string[]) {
   if (paths.length > 0) await supabase.storage.from(PRIVATE_BUCKET).remove(paths);
 }
 
-export async function removePrivateCapture(captureJobId: string) {
+/** Deletes all of a capture's images, public and private. */
+export async function removeCaptureImages(captureJobId: string) {
   const folder = `job_${captureJobId}`;
-  const { data } = await supabase.storage.from(PRIVATE_BUCKET).list(folder, { limit: 1000 });
-  await removePrivateImages((data ?? []).map(({ name }) => `${folder}/${name}`));
+  await Promise.all(['screenshots', PRIVATE_BUCKET].map(async (name) => {
+    const bucket = supabase.storage.from(name);
+    const { data } = await bucket.list(folder, { limit: 1000 }); // the default of 100 is less than one large capture
+    if (!data?.length) return;
+    const { error } = await bucket.remove(data.map((file) => `${folder}/${file.name}`));
+    if (error) throw error;
+  }));
 }

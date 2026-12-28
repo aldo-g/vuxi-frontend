@@ -2,6 +2,9 @@ import prisma from '@/lib/database';
 
 export const CREDITS_PER_ANALYSIS = 1;
 
+/** When a monthly re-scan is next due. */
+export const nextMonth = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
 // Longer than a full queue takes to clear
 const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
 

@@ -84,6 +84,7 @@ model Project {
   analysisRuns    AnalysisRun[]
 
   @@unique([userId, baseUrl])
+  nextRescanAt   DateTime?     // Set while monthly re-scans are on
 }
 
 model AnalysisRun {
@@ -168,4 +169,22 @@ model Screenshot {
   error          String?  // Any error that occurred during capture
   createdAt      DateTime @default(now())
   analyzedPage   AnalyzedPage @relation(fields: [analyzedPageId], references: [id])
+}
+
+// One row per limited thing (an IP address, an email, a user) and what it is limited in
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+}
+
+// Page views and errors, for scripts/funnel.ts in vuxi-db. Rows are deleted after 90 days.
+model Event {
+  id        Int      @id @default(autoincrement())
+  name      String
+  path      String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([name, createdAt])
 }

@@ -115,6 +115,10 @@ export function LoginForm() {
                 />
               </div>
               
+              <Link href="/forgot-password" className="inline-block text-sm font-medium text-teal-600 hover:text-teal-700 hover:underline">
+                Forgot your password?
+              </Link>
+
               {error && (
                 <div className="p-3 bg-red-50 text-red-700 border border-red-200 rounded-md text-sm flex items-center gap-2">
                   <AlertTriangle size={18} /> {error}

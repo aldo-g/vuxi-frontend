@@ -16,7 +16,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { Providers, ErrorBoundary } from "@/components/common";
+import { Providers, ErrorBoundary, Tracker } from "@/components/common";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -33,6 +33,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={inter.className}>
+        <Tracker />
         <ErrorBoundary>
           <Providers>{children}</Providers>
         </ErrorBoundary>

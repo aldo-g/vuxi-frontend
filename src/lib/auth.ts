@@ -38,7 +38,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (user.id) {
         await prisma.user.update({
           where: { id: parseInt(user.id) },
-          data: { credits: 1 },
+          data: { credits: 1, emailVerified: new Date() }, // Google has confirmed the address
         });
       }
     },

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import * as jose from 'jose';
 import prisma from '@/lib/database';
+import { rateLimit } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
   // Authenticate
@@ -35,6 +36,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Voucher code is required' }, { status: 400 });
   }
 
+  const limited = await rateLimit(`voucher:${userId}`, 10, 60);
+  if (limited) return limited;
+
   // Redeem atomically
   try {
     const result = await prisma.$transaction(async (tx) => {
@@ -51,10 +55,13 @@ export async function POST(request: NextRequest) {
       }
 
       // Mark voucher as used and add credits in one transaction
-      await tx.voucherCode.update({
-        where: { code },
+      const claimed = await tx.voucherCode.updateMany({
+        where: { code, usedById: null }, // someone else may have redeemed it since the check above
         data: { usedById: userId, usedAt: new Date() },
       });
+      if (claimed.count === 0) {
+        throw new VoucherError('This voucher has already been redeemed', 409);
+      }
 
       const updatedUser = await tx.user.update({
         where: { id: userId },

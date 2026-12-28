@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/database';
-import { removePrivateCapture, withImageLinks } from '@/lib/private-images';
+import { removeCaptureImages, withImageLinks } from '@/lib/private-images';
 import { PUBLIC_REPORT_IDS } from '@/lib/public-reports';
 import { averageSectionScores } from '@/lib/report-utils';
 import { getUserId } from '@/lib/session';
@@ -52,7 +52,7 @@ export async function DELETE(
 
     // Nothing else would ever delete these once the report is gone
     if (run.captureJobId && !captureStillUsed) {
-      await removePrivateCapture(run.captureJobId).catch((err) => console.error('Failed to delete private screenshots:', err));
+      await removeCaptureImages(run.captureJobId).catch((err) => console.error('Failed to delete screenshots:', err));
     }
 
     return NextResponse.json({ success: true });

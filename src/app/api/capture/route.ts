@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
+import { CREDITS_PER_ANALYSIS } from '@/lib/analysis-runs';
+import prisma from '@/lib/database';
+import { recordEvent } from '@/lib/events';
 import { pipelineFetch } from '@/lib/pipeline';
+import { rateLimit } from '@/lib/rate-limit';
 import { getUserId } from '@/lib/session';
 import { validateAndNormalizeUrl } from '@/lib/validations';
 
@@ -38,6 +42,14 @@ export async function POST(request: Request) {
       loginUrl = page.normalizedUrl;
     }
 
+    // Captures are free, but only for people who could go on to analyze them
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { credits: true } });
+    if (!user || user.credits < CREDITS_PER_ANALYSIS) {
+      return NextResponse.json({ error: 'You need a credit to scan a website.' }, { status: 402 });
+    }
+    const limited = await rateLimit(`capture:${userId}`, 5, 60);
+    if (limited) return limited;
+
     const response = await pipelineFetch('/api/capture', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -54,6 +66,7 @@ export async function POST(request: Request) {
     }
 
     const result = await response.json();
+    await recordEvent('capture_started');
     return NextResponse.json(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to start capture';
