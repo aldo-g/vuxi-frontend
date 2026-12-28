@@ -14,11 +14,12 @@
  */
 
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Outfit } from "next/font/google";
 import "./globals.css";
 import { Providers, ErrorBoundary, Tracker } from "@/components/common";
 
 const inter = Inter({ subsets: ["latin"] });
+const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
 
 export const metadata: Metadata = {
   title: "Vuxi - AI-Powered Web Analysis",
@@ -31,8 +32,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={inter.className}>
+    <html lang="en-GB">
+      <body className={`${inter.className} ${outfit.variable}`}>
         <Tracker />
         <ErrorBoundary>
           <Providers>{children}</Providers>

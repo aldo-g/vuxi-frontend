@@ -4,10 +4,9 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Building2, ArrowRight, ArrowLeft } from 'lucide-react';
 import type { OrganizationStepProps } from '../../../types';
 import { CaptureStatus } from '../capture-status';
+import { StepHeading } from '../step-heading';
 
 export function OrganizationStep({ 
   organizationName, 
@@ -18,52 +17,22 @@ export function OrganizationStep({
   captureStarted 
 }: OrganizationStepProps) {
   return (
-    <Card className="border-slate-200 bg-white shadow-lg">
-      <CardHeader className="text-center pb-6">
-        <div className="w-16 h-16 bg-white border-2 border-slate-900 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <Building2 className="w-8 h-8 text-slate-900" />
-        </div>
-        <CardTitle className="text-2xl font-bold tracking-tight">Organization Details</CardTitle>
-        <p className="text-slate-600 mt-2">
-          Tell us about the organization whose website we&apos;re analyzing.
-        </p>
-        
-        <CaptureStatus captureJob={captureJob} captureStarted={captureStarted} />
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="space-y-2">
-          <Label htmlFor="org-name" className="text-sm font-medium">
-            Organization Name
-          </Label>
-          <Input
-            id="org-name"
-            type="text"
-            placeholder="e.g., Acme Corporation"
-            value={organizationName}
-            onChange={(e) => onOrgChange(e.target.value)}
-            className="text-lg py-3"
-          />
-        </div>
+    <form
+      onSubmit={(e) => { e.preventDefault(); if (organizationName.trim()) onNext(); }}
+      className="space-y-8"
+    >
+      <StepHeading title="Whose site is it?">The name goes at the top of your report.</StepHeading>
+      <CaptureStatus captureJob={captureJob} captureStarted={captureStarted} />
 
-        <div className="flex gap-3">
-          <Button 
-            onClick={onBack}
-            variant="outline"
-            className="flex-1"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
-          </Button>
-          <Button 
-            onClick={onNext}
-            disabled={!organizationName.trim()}
-            className="flex-1 btn-atmo"
-          >
-            Add website context
-            <ArrowRight className="w-4 h-4 ml-2" />
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+      <div className="max-w-[640px]">
+        <Label htmlFor="org-name" className="mb-2 block">Organisation name</Label>
+        <Input id="org-name" type="text" value={organizationName} onChange={(e) => onOrgChange(e.target.value)} />
+      </div>
+
+      <div className="flex flex-wrap gap-3">
+        <Button type="button" onClick={onBack} variant="outline">Back</Button>
+        <Button type="submit" disabled={!organizationName.trim()}>Continue</Button>
+      </div>
+    </form>
   );
 }

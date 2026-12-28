@@ -17,16 +17,15 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { useCurrentUser } from "@/hooks/use-current-user";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { FormattedDate, PageError, PageLoading, ReportIssue } from "@/components/common";
+import { Header } from "@/components/layout/header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CopyForDeveloper, IssueWalkthrough, type Walkthrough } from "@/features/reports";
-import { ExternalLink, FileText, Target as TargetIcon, CheckCircle2, AlertTriangleIcon, Info, ImageOff, MessageSquareHeart, X, ChevronLeft, ChevronRight, Bug } from "lucide-react";
 
 // --- Interfaces and Helper Functions ---
 interface PageIssue {
@@ -161,32 +160,29 @@ const fetchReportData = async (reportId: string | undefined, shareQuery: string)
   }
 };
 
-const getScoreBoxClasses = (score: number): string => {
-  if (score >= 9) return "bg-teal-50 text-teal-800 border-teal-200";
-  if (score >= 7) return "bg-teal-50 text-teal-700 border-teal-200";
-  if (score >= 5) return "bg-amber-50 text-amber-700 border-amber-200";
-  return "bg-rose-50 text-rose-700 border-rose-200";
-};
+const labelScreenshot = (filename: string) => filename
+  .replace(/\.\w+$/, '')
+  .replace(/^\d+_/, '')
+  .replace(/_/g, ' ')
+  .replace(/\b\w/g, c => c.toUpperCase());
 
-const getOverallScoreStatusText = (score: number) => {
-  if (score >= 8) return "Excellent";
-  if (score >= 6) return "Good";
-  return "Needs Improvement";
-};
+const AnalysisPart = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div>
+    <h4 className="mb-2 text-lg font-semibold">{title}</h4>
+    <div className="max-w-[760px] text-slate-600">{children}</div>
+  </div>
+);
 
-const getProgressColorClass = (score: number): string => {
-  if (score >= 8) return "bg-teal-400";
-  if (score >= 6) return "bg-teal-300";
-  if (score >= 4) return "bg-amber-300";
-  return "bg-rose-300";
-};
-
-const getScoreColorTextClass = (score: number): string => {
-  if (score >= 8) return "text-teal-700";
-  if (score >= 6) return "text-teal-600";
-  if (score >= 4) return "text-amber-600";
-  return "text-rose-600";
-};
+const NumberedList = ({ items, detailLabel }: { items: Array<{ text: string; detail?: string }>; detailLabel: string }) => (
+  <ol className="border-t">
+    {items.map(({ text, detail }, i) => (
+      <li key={i} className="page-break-avoid border-b py-6">
+        <p className="max-w-[760px] text-lg font-semibold">{i + 1}. {text}</p>
+        {detail && <p className="mt-2 max-w-[760px] text-slate-600"><strong className="font-semibold text-slate-900">{detailLabel}</strong> {detail}</p>}
+      </li>
+    ))}
+  </ol>
+);
 
 const extractPageRoleAnalysis = (content: string | undefined): string | null => {
   if (!content) return null;
@@ -304,11 +300,6 @@ export default function PageAnalysisPage({ params, searchParams }: { params: { r
   const [activeNestedTab, setActiveNestedTab] = useState("role-analysis");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [showFullAnalysis, setShowFullAnalysis] = useState(false);
-  const [bugReportOpen, setBugReportOpen] = useState(false);
-  const [bugMessage, setBugMessage] = useState("");
-  const [bugSending, setBugSending] = useState(false);
-  const [bugSent, setBugSent] = useState(false);
-  const { user } = useCurrentUser();
 
   const { data: reportData, isLoading: isLoadingReport, error: reportError, isError: isReportError } = useQuery<ReportData, Error>({
     queryKey: ["reportData", reportId],
@@ -413,299 +404,108 @@ export default function PageAnalysisPage({ params, searchParams }: { params: { r
     }
   }, [analysisSections, activeTab]);
 
-  useEffect(() => {
-    if (pageData) {
-      const timer = setTimeout(() => {
-        const scoreRing = document.querySelector('.score-ring-progress') as SVGCircleElement;
-        if (scoreRing) {
-          const score = pageData.overall_score;
-          const circumference = 2 * Math.PI * 45;
-          const progress = (score / 10) * circumference;
-          const offset = circumference - progress;
-          scoreRing.style.strokeDashoffset = offset.toString();
-          if (score >= 8) scoreRing.style.stroke = '#10b981';
-          else if (score >= 6) scoreRing.style.stroke = '#f59e0b';
-          else scoreRing.style.stroke = '#f43f5e';
-        }
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [pageData]);
+  if (isLoadingReport) return <PageLoading message="Loading this page…" />;
+  if (isReportError || !reportData) return <PageError error={reportError} />;
 
-  const getBadgeColors = (tabId: string) => {
-    if (tabId === 'tab-issues') return 'bg-rose-50 text-rose-700 border-rose-200';
-    if (tabId === 'tab-recommendations') return 'bg-teal-50 text-teal-700 border-teal-200';
-    return 'bg-slate-100 text-slate-600 border-slate-200';
-  };
-
-  const getDisplayDate = () => {
-    const dateSource = reportData?.metadata?.generated_at || reportData?.timestamp || reportData?.analysis_date;
-    return dateSource ? new Date(dateSource).toLocaleDateString() : new Date().toLocaleDateString();
-  };
-
-  const getGenericPageRoleDescription = (pageDetail: PageAnalysisDetail | undefined) => {
-    if (!pageDetail || !reportData) return "Page role information not available.";
-    const pageType = pageDetail.page_type.toLowerCase();
-    const organization = reportData.metadata?.organization_name || reportData.organization || "the organization";
-    return `This page serves as a ${pageType} for ${organization}'s website, contributing to the overall user experience and supporting the organization's digital goals. Its primary function is to [describe common function of such page type, e.g., 'provide users with information about X' or 'enable users to accomplish Y'].`;
-  };
-
-  if (isLoadingReport) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-slate-400 border-dashed rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-xl text-slate-700">Loading Page Analysis...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (isReportError || !reportData) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center p-8 bg-white shadow-xl rounded-2xl max-w-lg">
-          <div className="w-20 h-20 bg-rose-50 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg">
-            <AlertTriangleIcon className="w-10 h-10 text-rose-500" />
-          </div>
-          <h1 className="text-3xl font-bold text-slate-900 mb-4">Error Loading Report Data</h1>
-          <p className="text-slate-600 mb-8 text-lg">Could not load data for report ID: {reportId}.</p>
-          {reportError && <pre className="text-xs text-rose-700 bg-rose-50 p-4 rounded-md text-left mt-4">{reportError.message}</pre>}
-          <Link href="/dashboard" className="mt-8 inline-flex items-center gap-2 btn-atmo text-white px-6 py-3 rounded-lg font-semibold transition-colors">
-            <ChevronLeft size={18}/> Back to Dashboard
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const reportLink = { href: `/report/${reportId}${shareQuery}`, label: 'Back to report' };
 
   if (!pageData) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold">Page Not Found</h1>
-          <p>Could not find analysis for page ID &quot;{pageId}&quot; in this report.</p>
-          <Link href={`/report/${reportId}${shareQuery}`} className="text-teal-600 hover:text-teal-800 mt-4 inline-block">Back to Report Overview</Link>
-        </div>
-      </div>
+      <>
+        <Header link={reportLink} />
+        <main className="wrap py-14">
+          <h1 className="text-title">Page not found</h1>
+          <p className="mt-4 text-lg text-slate-600">This page is not in the report.</p>
+        </main>
+      </>
     );
-  }
-  
-
-  async function handleSendIssue() {
-    if (!bugMessage.trim() || bugSending) return;
-    setBugSending(true);
-    try {
-      await fetch('/api/report-issue', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: bugMessage,
-          context: `Report ${reportId} – Page: ${pageData?.title || pageId} (${pageData?.url || ''})`,
-          userName: user?.Name,
-          userEmail: user?.email,
-        }),
-      });
-      setBugSent(true);
-      setTimeout(() => {
-        setBugReportOpen(false);
-        setBugMessage('');
-        setBugSent(false);
-      }, 1500);
-    } finally {
-      setBugSending(false);
-    }
   }
 
   // Reports made before walkthroughs existed open on the full analysis
   const walkthrough = pageData.walkthrough;
   const walkthroughImage = walkthrough && (walkthrough.imageUrl || reportData.screenshots?.[walkthrough.image]);
 
+  const analysisDate = reportData.metadata?.generated_at || reportData.timestamp || reportData.analysis_date;
+  const pageRole = extractPageRoleAnalysis(pageData.detailed_analysis || pageData.raw_analysis);
+
   return (
     <>
-    <div className="min-h-screen bg-slate-50 p-4 sm:p-8">
-      <div className="max-w-7xl mx-auto">
-        <div className="mb-10 print-hide">
-          <Link href={`/report/${reportId}${shareQuery}`} className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900 font-medium transition-colors group">
-            <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
-            Back to Report Overview
-          </Link>
+      <Header link={reportLink}>
+        {walkthrough && walkthroughImage
+          ? <CopyForDeveloper items={walkthrough.steps.map((step) => ({ ...step, url: pageData.url, imageUrl: walkthroughImage }))} />
+          : undefined}
+      </Header>
+      <main className="wrap py-12">
+        <div className="mb-8 flex items-end justify-between gap-6">
+          <div className="min-w-0">
+            <h1 className="break-words text-title">{pageData.title}</h1>
+            <a href={pageData.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block break-all text-slate-600 hover:underline">
+              {pageData.url.replace(/^https?:\/\/|\/$/g, '')}
+            </a>
+          </div>
+          <p className="font-display text-[40px] font-semibold leading-none tracking-[-0.02em]">
+            {pageData.overall_score}<span className="text-xl text-slate-600">/10</span>
+          </p>
         </div>
 
-        <header className="text-center mb-16">
-          <p className="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">Page Analysis</p>
-          <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-3 tracking-tight">
-            <span className="text-gradient-atmo">
-              {pageData.title}
-            </span>
-          </h1>
-          <a href={pageData.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-base text-slate-500 hover:text-teal-600 transition-colors break-all">
-            {pageData.url} <ExternalLink size={14} className="inline-block flex-shrink-0"/>
-          </a>
-        </header>
-        
         {walkthrough && walkthroughImage && (
           <>
             <IssueWalkthrough walkthrough={walkthrough} imageSrc={walkthroughImage} />
-            <div className="print-hide flex flex-wrap items-center justify-center gap-6 mb-10">
-              <CopyForDeveloper items={walkthrough.steps.map((step) => ({ ...step, url: pageData.url, imageUrl: walkthroughImage }))} />
-              <button
-                type="button"
-                onClick={() => setShowFullAnalysis(!showFullAnalysis)}
-                aria-expanded={showFullAnalysis}
-                className="text-sm font-medium text-teal-700 hover:underline"
-              >
-                {showFullAnalysis ? 'Hide full analysis' : 'See full analysis'}
+            <div className="print-hide mt-8 border-t pt-4">
+              <button type="button" onClick={() => setShowFullAnalysis(!showFullAnalysis)} aria-expanded={showFullAnalysis} className="text-link">
+                {showFullAnalysis ? 'Hide full analysis' : 'See full analysis of this page'}
               </button>
             </div>
           </>
         )}
 
-        <div className={walkthroughImage && !showFullAnalysis ? 'screen-only-hidden' : ''}>
-        {/* Main Content Grid */}
-        <div className="grid lg:grid-cols-3 gap-8 mb-16">
-          <div className="lg:col-span-2">
-            <Card className="bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/70 p-8 shadow-lg hover:shadow-xl transition-shadow duration-300">
-              <CardHeader className="p-0 mb-6">
-                <CardTitle className="text-2xl font-semibold text-slate-900">Page Overview</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <p className="text-slate-700 leading-relaxed mb-6 text-base">{pageData.summary}</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 pt-6 border-t border-slate-100">
-                  <div>
-                    <p className="text-xs text-slate-500 font-medium mb-1">PAGE TYPE</p>
-                    <p className="text-slate-800 font-semibold">{pageData.page_type}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-500 font-medium mb-1">ANALYSIS DATE</p>
-                    <p className="text-slate-800 font-semibold">{getDisplayDate()}</p>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <p className="text-xs text-slate-500 font-medium mb-1">URL</p>
-                    <a href={pageData.url} target="_blank" rel="noopener noreferrer" className="text-teal-600 hover:text-teal-800 font-mono text-sm truncate hover:underline break-all" title={pageData.url}>
-                      {pageData.url} <ExternalLink size={12} className="inline-block ml-1"/>
-                    </a>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+        <div className={`mt-8 space-y-10 ${walkthroughImage && !showFullAnalysis ? 'screen-only-hidden' : ''}`}>
+          <div className="max-w-[760px] space-y-4 text-[17px] text-slate-600">
+            <p className="text-lg text-slate-900">{pageData.summary}</p>
+            {pageData.overall_explanation && (
+              <p><strong className="font-semibold text-slate-900">Why this score.</strong> {pageData.overall_explanation}</p>
+            )}
+            <p className="text-[15px]">{pageData.page_type}{analysisDate && <>, analysed <FormattedDate dateString={analysisDate} /></>}</p>
           </div>
-          <div className="lg:col-span-1">
-            <Card className="bg-white/90 backdrop-blur-md rounded-2xl border border-slate-200/70 p-8 shadow-lg hover:shadow-xl transition-shadow duration-300 h-full flex flex-col">
-              <CardHeader className="p-0 mb-6">
-                <CardTitle className="text-2xl font-semibold text-slate-900 text-center">Page Score</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0 flex-grow flex flex-col items-center justify-center">
-                <div className="relative mb-6 score-ring-container">
-                  <svg className="score-ring transform -rotate-90" width="120" height="120">
-                    <circle cx="60" cy="60" r="45" fill="none" stroke="#e2e8f0" strokeWidth="8" />
-                    <circle
-                      className="score-ring-progress"
-                      cx="60" cy="60" r="45" fill="none" strokeWidth="8" strokeLinecap="round"
-                      strokeDasharray={`${2 * Math.PI * 45}`} strokeDashoffset={`${2 * Math.PI * 45}`}
-                      style={{ transition: 'stroke-dashoffset 1.5s cubic-bezier(0.4, 0, 0.2, 1) .5s' }}
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center">
-                      <div className="text-3xl font-bold text-slate-900">{pageData.overall_score}</div>
-                      <div className="text-sm text-slate-500 font-medium">/10</div>
-                    </div>
-                  </div>
-                </div>
-                {/* Print fallback for score ring */}
-                <div className="print-score-display items-center justify-center mb-4">
-                  <div className={`text-5xl font-bold px-6 py-4 rounded-2xl border-2 ${getScoreBoxClasses(pageData.overall_score)}`}>
-                    {pageData.overall_score}<span className="text-2xl font-medium">/10</span>
-                  </div>
-                </div>
-                <div className="text-center w-full">
-                  <Badge variant="outline" className={`text-xs font-semibold mb-3 px-3 py-1.5 border ${getScoreBoxClasses(pageData.overall_score)}`}>
-                    {getOverallScoreStatusText(pageData.overall_score)}
-                  </Badge>
-                  {pageData.overall_explanation && (
-                    <div className="mt-4 pt-4 border-t border-slate-100">
-                      <h4 className="text-xs font-semibold text-slate-600 mb-1.5 flex items-center justify-center gap-1.5">
-                        <Info size={14} className="text-teal-500" /> Score Rationale
-                      </h4>
-                      <p className="text-xs text-slate-600 leading-relaxed text-center">{pageData.overall_explanation}</p>
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
 
-        {/* Tabs Section */}
-        <div className="bg-white/90 backdrop-blur-md rounded-2xl border shadow-xl">
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-            <div className="border-b px-4 py-3 print-hide">
-              <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 md:flex md:w-auto bg-transparent p-0 h-auto gap-1 sm:gap-2 justify-start overflow-x-auto scrollbar-hide">
-                {[
-                  { id: 'tab-detailed', label: 'Detailed Analysis' },
-                  { id: 'tab-issues', label: 'Key Issues', count: pageData.key_issues?.length || 0 },
-                  { id: 'tab-recommendations', label: 'Recommendations', count: pageData.recommendations?.length || 0 },
-                  { id: 'tab-screenshot', label: 'Screenshot', count: pageScreenshots.length > 1 ? pageScreenshots.length : 0 }
-                ].map((tab) => (
-                  <TabsTrigger
-                    key={tab.id}
-                    value={tab.id}
-                    className="group flex items-center justify-center text-center sm:text-left gap-2 px-4 py-3 h-auto min-h-[52px] whitespace-nowrap rounded-lg border-2 border-transparent bg-slate-100/80 hover:bg-slate-200/80 data-[state=active]:bg-white data-[state=active]:border-teal-200 data-[state=active]:shadow-md data-[state=active]:text-teal-700 text-slate-600 font-medium transition-all duration-300 flex-shrink-0 text-xs sm:text-sm"
-                  >
-                    <span className="font-semibold">{tab.label}</span>
-                    {typeof tab.count === 'number' && tab.count > 0 && (
-                      <span className={`inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold rounded-full min-w-[20px] h-5 border ${getBadgeColors(tab.id)}`}>
-                        {tab.count}
-                      </span>
-                    )}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </div>
-            
-            <TabsContent value="tab-detailed" className="p-6 sm:p-8 mt-0 focus-visible:ring-0 focus-visible:ring-offset-0 outline-none">
-              <h3 className="print-tab-heading">Detailed Analysis</h3>
-              <div className="space-y-8">
-                <div className="bg-teal-50/60 rounded-xl border border-teal-100 p-6 sm:p-8">
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="w-8 h-8 bg-teal-700 rounded-lg flex items-center justify-center shadow">
-                      <TargetIcon className="w-4 h-4 text-white" />
-                    </div>
-                    <h3 className="text-xl font-bold text-slate-900">Page Role & Purpose</h3>
-                  </div>
-                  <div className="prose prose-base max-w-none text-slate-700 leading-relaxed">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {extractPageRoleAnalysis(pageData.detailed_analysis || pageData.raw_analysis) || getGenericPageRoleDescription(pageData)}
-                    </ReactMarkdown>
-                  </div>
-                </div>
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList>
+              {[
+                { id: 'tab-detailed', label: 'Analysis', count: 0 },
+                { id: 'tab-issues', label: 'Issues', count: pageData.key_issues?.length || 0 },
+                { id: 'tab-recommendations', label: 'Recommendations', count: pageData.recommendations?.length || 0 },
+                { id: 'tab-screenshot', label: 'Screenshots', count: pageScreenshots.length },
+              ].map(({ id, label, count }) => (
+                <TabsTrigger key={id} value={id}>{label}{count > 0 && ` (${count})`}</TabsTrigger>
+              ))}
+            </TabsList>
 
-                {analysisSections.length > 0 ? (
-                  <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm overflow-hidden">
-                    <div className="border-b border-slate-200 bg-slate-50/90 backdrop-blur-sm px-2 py-2 print-hide">
-                      <div className="grid w-full grid-cols-2 sm:grid-cols-3 md:flex md:w-auto bg-transparent p-0 h-auto gap-1 justify-start overflow-x-auto scrollbar-hide">
-                        {analysisSections.map((section, index) => (
-                          <button
-                            key={`section-tab-${index}`}
-                            onClick={() => setActiveNestedTab(`section-${index}`)}
-                            data-state={activeNestedTab === `section-${index}` ? 'active' : 'inactive'}
-                            className={`group flex items-center justify-center text-center sm:text-left gap-2 px-3 py-2.5 h-auto min-h-[48px] whitespace-nowrap rounded-md border-2 border-transparent bg-slate-100/70 hover:bg-slate-200/70 data-[state=active]:bg-white data-[state=active]:border-teal-200 data-[state=active]:shadow-sm data-[state=active]:text-teal-700 text-slate-500 font-medium transition-all duration-300 flex-shrink-0 text-xs`}
-                          >
-                            <span className={`w-5 h-5 text-xs font-bold rounded-sm flex items-center justify-center text-white ${
-                              section.score >= 7 ? 'bg-teal-400' : (section.score >= 5 ? 'bg-amber-300' : 'bg-rose-300')
-                            }`}>
-                              {index + 1}
-                            </span>
-                            <span className="font-medium">{section.title}</span>
-                            {typeof section.score === 'number' && (
-                              <span className="text-xs text-slate-400 group-data-[state=active]:text-teal-500">({section.score}/10)</span>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="p-6 sm:p-8 print-section-content">
+            <TabsContent value="tab-detailed" className="mt-8 space-y-10">
+              <h3 className="print-tab-heading">Analysis</h3>
+              {pageRole && (
+                <AnalysisPart title="What this page is for">
+                  <div className="prose max-w-none text-slate-600"><ReactMarkdown remarkPlugins={[remarkGfm]}>{pageRole}</ReactMarkdown></div>
+                </AnalysisPart>
+              )}
+              {analysisSections.length > 0 ? (
+                <div className="grid gap-8 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-12">
+                  <div className="print-hide self-start border-t">
+                    {analysisSections.map((section, index) => {
+                      const active = activeNestedTab === `section-${index}`;
+                      return (
+                        <button
+                          key={index}
+                          type="button"
+                          onClick={() => setActiveNestedTab(`section-${index}`)}
+                          aria-pressed={active}
+                          className={`flex min-h-[48px] w-full items-center justify-between gap-4 border-b px-3 py-2 text-left hover:bg-slate-100 ${active ? 'bg-slate-100 font-semibold' : ''}`}
+                        >
+                          {section.title}<span className="text-slate-600">{section.score}/10</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="print-section-content">
                       {analysisSections.map((section, index) => (
                         <div
                           key={`section-content-${index}`}
@@ -713,286 +513,100 @@ export default function PageAnalysisPage({ params, searchParams }: { params: { r
                         >
                           <h4 className="print-tab-heading">{index + 1}. {section.title} — {section.score}/10</h4>
                           {section.summary && section.summary !== "Summary not available." && (
-                            <div>
-                              <h5 className="text-sm font-semibold text-slate-600 uppercase tracking-wider mb-2">Section Summary</h5>
-                              <p className="text-slate-700 leading-relaxed text-sm">{section.summary}</p>
-                            </div>
+                            <AnalysisPart title="Summary"><p>{section.summary}</p></AnalysisPart>
                           )}
                           {section.points && section.points.length > 0 && (
-                            <div>
-                              <h5 className="text-sm font-semibold text-slate-600 uppercase tracking-wider mb-2">Key Points</h5>
-                              <ul className="space-y-2">
-                                {section.points.map((point: string, idx: number) => (
-                                  <li key={idx} className="flex items-start gap-2.5">
-                                    <div className={`mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${getProgressColorClass(section.score)}`}/>
-                                    <span className="text-slate-700 text-sm leading-relaxed">{point}</span>
-                                  </li>
-                                ))}
+                            <AnalysisPart title="Key points">
+                              <ul className="list-disc space-y-2 pl-5">
+                                {section.points.map((point: string, idx: number) => <li key={idx}>{point}</li>)}
                               </ul>
-                            </div>
+                            </AnalysisPart>
                           )}
                           {section.evidence && section.evidence !== "Evidence not specified." && (
-                            <div>
-                              <h5 className="text-sm font-semibold text-slate-600 uppercase tracking-wider mb-2">Evidence Cited</h5>
-                              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 text-xs text-slate-600 italic">
-                                {section.evidence}
-                              </div>
-                            </div>
-                          )}
-                          {typeof section.score === 'number' && (
-                            <div className="mb-4">
-                              <h5 className="text-sm font-semibold text-slate-600 uppercase tracking-wider mb-2">Section Score</h5>
-                              <div className="flex items-center gap-3">
-                                <div className="flex-grow bg-slate-200 rounded-full h-2.5">
-                                  <div
-                                    className={`h-2.5 rounded-full ${getProgressColorClass(section.score)}`}
-                                    style={{ width: `${(section.score / 10) * 100}%`, transition: 'width 0.5s ease-in-out' }}
-                                  ></div>
-                                </div>
-                                <span className={`text-sm font-bold ${getScoreColorTextClass(section.score)}`}>{section.score}/10</span>
-                              </div>
-                            </div>
+                            <AnalysisPart title="What we saw"><p>{section.evidence}</p></AnalysisPart>
                           )}
                           {section.score_explanation && section.score_explanation !== "Score explanation not provided." && (
-                            <div>
-                              <h5 className="text-sm font-semibold text-slate-600 uppercase tracking-wider mb-2">Score Explanation</h5>
-                              <p className="text-slate-700 leading-relaxed text-sm">{section.score_explanation}</p>
-                            </div>
+                            <AnalysisPart title={`Why ${section.score}/10`}><p>{section.score_explanation}</p></AnalysisPart>
                           )}
                           {(!section.summary || section.summary === "Summary not available.") &&
                            (!section.points || section.points.length === 0) &&
                            (!section.evidence || section.evidence === "Evidence not specified.") &&
                            (!section.score_explanation || section.score_explanation === "Score explanation not provided.") &&
                            section.rawContent && (
-                            <div>
-                              <h5 className="text-sm font-semibold text-slate-600 uppercase tracking-wider mb-2">Detailed Observations</h5>
-                              <div className="prose prose-sm max-w-none text-slate-700 leading-relaxed">
-                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                  {section.rawContent}
-                                </ReactMarkdown>
-                              </div>
+                            <div className="prose max-w-[760px] text-slate-600">
+                              <ReactMarkdown remarkPlugins={[remarkGfm]}>{section.rawContent}</ReactMarkdown>
                             </div>
                           )}
                         </div>
                       ))}
-                    </div>
                   </div>
-                ) : (
-                  <div className="text-center py-12">
-                    <FileText className="w-12 h-12 text-slate-400 mx-auto mb-4"/>
-                    <p className="text-slate-600">No detailed analysis sections available for this page.</p>
-                  </div>
-                )}
-              </div>
-            </TabsContent>
-
-            <TabsContent value="tab-issues" className="p-6 sm:p-8 mt-0 focus-visible:ring-0 focus-visible:ring-offset-0 outline-none">
-              <h3 className="print-tab-heading">Key Issues</h3>
-              <div className="space-y-6">
-                {(pageData.key_issues && pageData.key_issues.length > 0) ? (
-                  pageData.key_issues.map((issueObj, index) => (
-                    <div key={index} className="flex gap-4 sm:gap-6 p-4 sm:p-6 bg-rose-50/60 border border-rose-100 rounded-xl hover:shadow-md transition-all duration-300">
-                      <div className="flex-shrink-0 w-8 h-8 sm:w-10 sm:h-10 bg-rose-600 text-white rounded-xl flex items-center justify-center text-sm font-bold shadow-md">
-                        {index + 1}
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-slate-900 font-semibold leading-relaxed text-base sm:text-lg mb-1.5 sm:mb-2">{issueObj.issue}</p>
-                        {issueObj.how_to_fix && (
-                          <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-red-200/90">
-                            <h4 className="text-xs sm:text-sm font-semibold text-rose-700 mb-1">Suggested Fix:</h4>
-                            <p className="text-slate-700 text-xs sm:text-sm leading-relaxed">{issueObj.how_to_fix}</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-16 sm:py-20">
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 bg-teal-50 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg">
-                      <CheckCircle2 className="w-8 h-8 sm:w-10 sm:h-10 text-teal-600" />
-                    </div>
-                    <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mb-3">No Critical Issues Identified</h3>
-                    <p className="text-slate-600 text-base sm:text-lg">This page appears to be functioning well without major problems according to the analysis.</p>
-                  </div>
-                )}
-              </div>
-            </TabsContent>
-
-            <TabsContent value="tab-recommendations" className="p-6 sm:p-8 mt-0 focus-visible:ring-0 focus-visible:ring-offset-0 outline-none">
-              <h3 className="print-tab-heading">Recommendations</h3>
-              <div className="space-y-6">
-                {(pageData.recommendations && pageData.recommendations.length > 0) ? (
-                  pageData.recommendations.map((recObj, index) => (
-                    <div key={index} className="flex gap-4 sm:gap-6 p-4 sm:p-6 bg-teal-50/60 border border-teal-100 rounded-xl hover:shadow-md transition-all duration-300">
-                      <div className="flex-shrink-0 w-8 h-8 sm:w-10 sm:h-10 bg-teal-600 text-white rounded-xl flex items-center justify-center text-sm font-bold shadow-md">
-                        {index + 1}
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-slate-900 font-semibold leading-relaxed text-base sm:text-lg mb-1.5 sm:mb-2">{recObj.recommendation}</p>
-                        {recObj.benefit && (
-                          <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-emerald-200/90">
-                            <h4 className="text-xs sm:text-sm font-semibold text-teal-700 mb-1">Potential Benefit:</h4>
-                            <p className="text-slate-700 text-xs sm:text-sm leading-relaxed">{recObj.benefit}</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-center py-16 sm:py-20">
-                    <div className="w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-br from-slate-50 to-slate-100 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg">
-                      <MessageSquareHeart className="w-8 h-8 sm:w-10 sm:h-10 text-slate-400" />
-                    </div>
-                    <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mb-3">No Specific Recommendations</h3>
-                    <p className="text-slate-600 text-base sm:text-lg">No specific improvement suggestions were provided for this page in the analysis.</p>
-                  </div>
-                )}
-              </div>
-            </TabsContent>
-
-<TabsContent value="tab-screenshot" className="p-6 sm:p-8 mt-0 focus-visible:ring-0 focus-visible:ring-offset-0 outline-none print-hide">
-              {pageScreenshots.length > 0 ? (
-                <>
-                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mb-2">Page Screenshots</h3>
-                  <p className="text-slate-500 text-sm mb-6">{pageScreenshots.length} capture{pageScreenshots.length !== 1 ? 's' : ''} — click any image to enlarge</p>
-                  {/* Expanded inline view */}
-                  {lightboxIndex !== null && (
-                    <div className="mb-6 rounded-2xl border-2 border-teal-200 bg-slate-50 shadow-lg overflow-hidden">
-                      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-white">
-                        <div className="flex items-center gap-3">
-                          {lightboxIndex > 0 && (
-                            <button
-                              onClick={() => setLightboxIndex(lightboxIndex - 1)}
-                              className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors"
-                            >
-                              <ChevronLeft className="w-5 h-5" />
-                            </button>
-                          )}
-                          <span className="text-sm font-medium text-slate-600">
-                            {lightboxIndex + 1} / {pageScreenshots.length} — {pageScreenshots[lightboxIndex].filename.replace(/\.\w+$/, '').replace(/^\d+_/, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-                          </span>
-                          {lightboxIndex < pageScreenshots.length - 1 && (
-                            <button
-                              onClick={() => setLightboxIndex(lightboxIndex + 1)}
-                              className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors"
-                            >
-                              <ChevronRight className="w-5 h-5" />
-                            </button>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => setLightboxIndex(null)}
-                          className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
-                        >
-                          <X className="w-5 h-5" />
-                        </button>
-                      </div>
-                      <img
-                        src={pageScreenshots[lightboxIndex].src}
-                        alt={pageScreenshots[lightboxIndex].filename}
-                        className="w-full object-contain max-h-[75vh]"
-                      />
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                    {pageScreenshots.map((shot, i) => {
-                      const label = shot.filename
-                        .replace(/\.\w+$/, '')
-                        .replace(/^\d+_/, '')
-                        .replace(/_/g, ' ')
-                        .replace(/\b\w/g, c => c.toUpperCase());
-                      const isActive = lightboxIndex === i;
-                      return (
-                        <button
-                          key={shot.filename}
-                          onClick={() => setLightboxIndex(isActive ? null : i)}
-                          className={`group relative rounded-xl overflow-hidden border-2 shadow transition-all focus:outline-none focus:ring-2 focus:ring-teal-400 bg-slate-50 ${isActive ? 'border-teal-400 shadow-teal-100' : 'border-slate-200 hover:shadow-lg hover:border-teal-300'}`}
-                        >
-                          <img
-                            src={shot.src}
-                            alt={label}
-                            className="w-full h-48 object-contain object-top group-hover:scale-[1.02] transition-transform duration-200"
-                          />
-                          <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent px-3 py-2">
-                            <p className="text-white text-xs font-medium truncate">{label}</p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              ) : (
-                <div className="text-center py-16 sm:py-20">
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-br from-slate-100 to-slate-200 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-lg">
-                    <ImageOff className="w-8 h-8 sm:w-10 sm:h-10 text-slate-400" />
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 mb-3">Screenshots Not Available</h3>
-                  <p className="text-slate-600 text-base sm:text-lg">No visual captures are available for this page analysis.</p>
                 </div>
+              ) : (
+                <p className="text-slate-600">There is no detailed analysis for this page.</p>
+              )}
+            </TabsContent>
+
+            <TabsContent value="tab-issues" className="mt-8">
+              <h3 className="print-tab-heading">Issues</h3>
+              {pageData.key_issues?.length ? (
+                <NumberedList detailLabel="How to fix it." items={pageData.key_issues.map(({ issue, how_to_fix }) => ({ text: issue, detail: how_to_fix }))} />
+              ) : (
+                <p className="text-slate-600">We found no big problems on this page.</p>
+              )}
+            </TabsContent>
+
+            <TabsContent value="tab-recommendations" className="mt-8">
+              <h3 className="print-tab-heading">Recommendations</h3>
+              {pageData.recommendations?.length ? (
+                <NumberedList detailLabel="Why it helps." items={pageData.recommendations.map(({ recommendation, benefit }) => ({ text: recommendation, detail: benefit }))} />
+              ) : (
+                <p className="text-slate-600">We have no recommendations for this page.</p>
+              )}
+            </TabsContent>
+
+            <TabsContent value="tab-screenshot" className="print-hide mt-8">
+              {lightboxIndex !== null && pageScreenshots[lightboxIndex] && (
+                <div className="mb-8 border">
+                  <div className="flex items-center gap-2 border-b px-3">
+                    <button type="button" aria-label="Previous screenshot" disabled={lightboxIndex === 0} onClick={() => setLightboxIndex(lightboxIndex - 1)} className="flex h-11 w-11 items-center justify-center disabled:opacity-30">
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button type="button" aria-label="Next screenshot" disabled={lightboxIndex === pageScreenshots.length - 1} onClick={() => setLightboxIndex(lightboxIndex + 1)} className="flex h-11 w-11 items-center justify-center disabled:opacity-30">
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                    <span className="min-w-0 flex-1 truncate text-slate-600">
+                      {lightboxIndex + 1} of {pageScreenshots.length}: {labelScreenshot(pageScreenshots[lightboxIndex].filename)}
+                    </span>
+                    <button type="button" aria-label="Close" onClick={() => setLightboxIndex(null)} className="flex h-11 w-11 items-center justify-center">
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+                  <img src={pageScreenshots[lightboxIndex].src} alt={labelScreenshot(pageScreenshots[lightboxIndex].filename)} className="max-h-[75vh] w-full object-contain" />
+                </div>
+              )}
+              {pageScreenshots.length > 0 ? (
+                <div className="grid grid-cols-2 gap-6 sm:grid-cols-3">
+                  {pageScreenshots.map((shot, i) => (
+                    <button
+                      key={shot.filename}
+                      type="button"
+                      aria-pressed={lightboxIndex === i}
+                      onClick={() => setLightboxIndex(lightboxIndex === i ? null : i)}
+                      className={`border text-left hover:border-slate-900 ${lightboxIndex === i ? 'border-slate-900' : ''}`}
+                    >
+                      <img src={shot.src} alt="" className="h-48 w-full object-cover object-top" />
+                      <span className="block truncate border-t px-3 py-2 text-[15px]">{labelScreenshot(shot.filename)}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-slate-600">There are no screenshots of this page.</p>
               )}
             </TabsContent>
           </Tabs>
         </div>
-        </div>
-      </div>
-    </div>
-
-      {/* Floating Bug Report Button */}
-      <button
-        onClick={() => setBugReportOpen(true)}
-        className="print-hide fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium px-4 py-3 rounded-full shadow-lg transition-colors duration-200"
-        aria-label="Report an issue"
-      >
-        <Bug className="w-4 h-4" />
-        Report Issue
-      </button>
-
-      {/* Bug Report Modal */}
-      {bugReportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-                <Bug className="w-5 h-5 text-slate-600" />
-                Report an Issue
-              </h2>
-              <button
-                onClick={() => { setBugReportOpen(false); setBugMessage(""); }}
-                className="text-slate-400 hover:text-slate-600 transition-colors"
-                aria-label="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-sm text-slate-600 mb-4">
-              Describe the issue with this report and we&apos;ll look into it.
-            </p>
-            <textarea
-              className="w-full border border-slate-200 rounded-lg p-3 text-sm text-slate-800 resize-none focus:outline-none focus:ring-2 focus:ring-teal-300 mb-4"
-              rows={5}
-              placeholder="Describe the issue..."
-              value={bugMessage}
-              onChange={(e) => setBugMessage(e.target.value)}
-            />
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => { setBugReportOpen(false); setBugMessage(""); }}
-                className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSendIssue}
-                disabled={bugSending || bugSent || !bugMessage.trim()}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors"
-              >
-                {bugSent ? 'Sent!' : bugSending ? 'Sending…' : 'Send Report'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </main>
+      <ReportIssue context={`Report ${reportId}, page: ${pageData.title} (${pageData.url})`} />
     </>
   );
 }

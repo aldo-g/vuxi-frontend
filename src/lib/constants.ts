@@ -37,14 +37,17 @@ export const API_ENDPOINTS = {
 
 // Wizard Steps with Icon Components
 export const WIZARD_STEPS = [
-  { id: 1, title: 'Website URL', icon: Globe },
-  { id: 2, title: 'Organization', icon: Building2 },
-  { id: 3, title: 'Site Purpose', icon: Target },
-  { id: 4, title: 'Processing', icon: Camera },
-  { id: 5, title: 'Review Captures', icon: CheckCircle2 },
-  { id: 6, title: 'Analyzing', icon: Loader2 },
+  { id: 1, title: 'Website', icon: Globe },
+  { id: 2, title: 'Organisation', icon: Building2 },
+  { id: 3, title: 'Site purpose', icon: Target },
+  { id: 4, title: 'Capture', icon: Camera },
+  { id: 5, title: 'Review', icon: CheckCircle2 },
+  { id: 6, title: 'Analysis', icon: Loader2 },
   { id: 7, title: 'Results', icon: CheckCircle2 }
 ] as const;
+
+/** localStorage: the address typed on the home page, for the first analysis */
+export const PENDING_URL_KEY = 'vuxi_pending_url';
 
 // Validation
 export const URL_VALIDATION = {

@@ -24,7 +24,6 @@ export * from './common';
 export * from './forms';
 
 // Dashboard Components
-export * from './dashboard';
 
 // Legacy exports (will be removed after migration)
 export { DashboardClient } from './dashboard/dashboard-client';

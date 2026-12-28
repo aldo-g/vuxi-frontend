@@ -1,37 +1,19 @@
 /**
- * Main Layout Component - Application Shell
- * 
- * Primary layout wrapper that provides consistent page structure
- * across the application. Includes header navigation and main
- * content area with responsive design.
- * 
- * @responsibilities
- * - Provides consistent page structure (header + main content)
- * - Manages responsive layout and spacing
- * - Conditionally shows/hides user navigation
- * - Establishes flex-based layout system
- * - Handles title display and navigation state
+ * Main Layout Component - header and content area of the signed-in pages
  */
 
 import { Header } from "./header";
 
 interface MainLayoutProps {
   children: React.ReactNode;
-  title?: string;
-  showUserNav?: boolean;
+  link?: { href: string; label: string };
 }
 
-export function MainLayout({ 
-  children, 
-  title, 
-  showUserNav = true 
-}: MainLayoutProps) {
+export function MainLayout({ children, link }: MainLayoutProps) {
   return (
     <div className="flex flex-col min-h-screen">
-      <Header title={title} showUserNav={showUserNav} />
-      <main className="flex-1 p-4 sm:p-6">
-        {children}
-      </main>
+      <Header link={link} />
+      <main className="wrap flex-1 pt-14 pb-24">{children}</main>
     </div>
   );
 }

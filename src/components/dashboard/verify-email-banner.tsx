@@ -20,7 +20,7 @@ export function VerifyEmailBanner({ email }: { email: string }) {
   };
 
   return (
-    <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+    <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-100 px-7 py-5">
       <p>
         <strong>Confirm your email to get your free credit.</strong> We sent a link to {email}.
         {message && <span role="status" className="block mt-1">{message}</span>}

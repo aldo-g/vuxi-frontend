@@ -1,3 +1,5 @@
+import { Brackets } from '@/components/common/brackets';
+
 export interface Box { x: number; y: number; w: number; h: number }
 
 interface ScreenshotViewProps {
@@ -28,7 +30,7 @@ export function ScreenshotView({ src, alt, width, height, box, top = null, zoom 
   const percent = (value: number, of: number) => `${(value / of) * 100}%`;
 
   return (
-    <div className="relative overflow-hidden bg-slate-100" style={{ aspectRatio: ASPECT }}>
+    <div className="relative overflow-hidden bg-slate-100" style={{ aspectRatio: ASPECT, contain: 'size paint' /* keeps the tall image from being split across printed pages */ }}>
       <div
         className="absolute inset-x-0 top-0 origin-top-left transition-transform duration-700 ease-in-out motion-reduce:transition-none"
         style={{
@@ -39,17 +41,19 @@ export function ScreenshotView({ src, alt, width, height, box, top = null, zoom 
         <img src={src} alt={alt} className="block w-full h-full" />
         {box && (
           <div
-            className="absolute rounded-sm"
+            className="absolute"
             style={{
               left: percent(box.x, width),
               top: percent(box.y, height),
               width: percent(box.w, width),
               height: percent(box.h, height),
-              outline: `${3 / scale}px solid #e11d48`,
-              outlineOffset: `${3 / scale}px`,
-              boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.35)',
+              boxShadow: '0 0 0 9999px rgba(15, 23, 42, 0.46)',
             }}
-          />
+          >
+            <div className="absolute" style={{ inset: -10 / scale }}>
+              <Brackets className="border-teal-400" size={24 / scale} thickness={5 / scale} />
+            </div>
+          </div>
         )}
       </div>
     </div>

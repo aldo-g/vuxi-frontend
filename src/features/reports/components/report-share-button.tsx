@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from 'react';
-import { Link2, Link2Off } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export function ReportShareButton({ reportId, initialToken }: { reportId: string; initialToken: string | null }) {
   const [token, setToken] = useState(initialToken);
@@ -43,21 +43,13 @@ export function ReportShareButton({ reportId, initialToken }: { reportId: string
     return 'The link no longer works.';
   });
 
-  const buttonClasses = 'inline-flex items-center gap-2 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-medium px-4 py-2.5 rounded-lg transition-colors disabled:opacity-50';
-
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
-      <span role="status" className="text-sm text-slate-500 break-all">{message}</span>
+      <span role="status" className="-mr-3 text-sm text-slate-600 break-all [&:not(:empty)]:mr-0">{message}</span>
       {token && (
-        <button onClick={stopSharing} disabled={busy} className={buttonClasses}>
-          <Link2Off className="w-4 h-4" />
-          Stop sharing
-        </button>
+        <Button variant="outline" onClick={stopSharing} disabled={busy}>Stop sharing</Button>
       )}
-      <button onClick={copyLink} disabled={busy} className={buttonClasses}>
-        <Link2 className="w-4 h-4" />
-        {token ? 'Copy link' : 'Share'}
-      </button>
+      <Button onClick={copyLink} disabled={busy}>{token ? 'Copy link' : 'Share'}</Button>
     </div>
   );
 }

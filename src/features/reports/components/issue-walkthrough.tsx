@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { ScreenshotView, type Box } from './screenshot-view';
 
 export interface Walkthrough {
@@ -30,42 +30,27 @@ export function IssueWalkthrough({ walkthrough, imageSrc }: { walkthrough: Walkt
   const { title, problem, fix, box, top } = steps[index];
 
   return (
-    <section aria-label="Problems on this page" className="print-hide mb-10 bg-white rounded-2xl border border-slate-200/70 shadow-lg overflow-hidden grid lg:grid-cols-3">
-      <div className="lg:col-span-2 relative">
-        <ScreenshotView src={imageSrc} alt="Screenshot of the page" width={width} height={height} box={box} top={top} />
-        {top === null && (
-          <p className="absolute bottom-3 left-3 rounded-lg bg-slate-900/85 text-white text-xs font-medium px-3 py-1.5">
-            This is about the page as a whole
-          </p>
-        )}
+    <section aria-label="Problems on this page" className="print-hide space-y-8">
+      <div className="flex flex-wrap items-start gap-8 lg:gap-12">
+        <div className="relative min-w-0 flex-[999_1_560px]">
+          <ScreenshotView src={imageSrc} alt="Screenshot of the page" width={width} height={height} box={box} top={top} />
+          {top === null && (
+            <p className="absolute bottom-0 left-0 bg-slate-900 px-4 py-2 text-[15px] font-semibold text-white">
+              This is about the page as a whole
+            </p>
+          )}
+        </div>
+        <div aria-live="polite" className="min-w-0 flex-[1_1_320px] space-y-4">
+          <p className="text-slate-600">Problem {index + 1} of {steps.length}</p>
+          <h2 className="text-[34px] leading-[1.12]">{title}</h2>
+          <p className="text-lg text-slate-600">{problem}</p>
+          <h3 className="pt-2 text-lg font-semibold">How to fix it</h3>
+          <p className="text-lg text-slate-600">{fix}</p>
+        </div>
       </div>
-
-      <div className="flex flex-col p-6 sm:p-8">
-        <div aria-live="polite" className="flex-1">
-          <p className="text-sm font-medium text-slate-500 mb-2">Problem {index + 1} of {steps.length}</p>
-          <h2 className="text-2xl font-bold text-slate-900 mb-3">{title}</h2>
-          <p className="text-slate-700 leading-relaxed mb-5">{problem}</p>
-          <h3 className="text-sm font-semibold text-teal-700 mb-1">How to fix it</h3>
-          <p className="text-slate-700 leading-relaxed">{fix}</p>
-        </div>
-        <div className="flex gap-3 mt-6">
-          <button
-            type="button"
-            onClick={() => setIndex(index - 1)}
-            disabled={index === 0}
-            className="inline-flex items-center gap-1 px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" /> Back
-          </button>
-          <button
-            type="button"
-            onClick={() => setIndex(index + 1)}
-            disabled={index === steps.length - 1}
-            className="inline-flex flex-1 items-center justify-center gap-1 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium disabled:opacity-40 transition-colors"
-          >
-            Next problem <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
+      <div className="flex flex-wrap gap-3">
+        <Button variant="outline" onClick={() => setIndex(index - 1)} disabled={index === 0}>Back</Button>
+        <Button onClick={() => setIndex(index + 1)} disabled={index === steps.length - 1}>Next problem</Button>
       </div>
     </section>
   );

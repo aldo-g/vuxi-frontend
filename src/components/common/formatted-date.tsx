@@ -58,7 +58,7 @@ export function FormattedDate({ dateString, format = 'short' }: FormattedDatePro
           };
       }
       
-      setFormattedDate(date.toLocaleDateString('en-US', formatOptions));
+      setFormattedDate(date.toLocaleDateString('en-GB', formatOptions));
     } catch (error) {
       console.error('Error formatting date:', error);
       setFormattedDate('');

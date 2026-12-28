@@ -6,11 +6,9 @@ import { useWizardState, getDeletedPages, saveDeletedPages } from '../../hooks/u
 import { UrlInputStep, OrganizationStep, PurposeStep, ProcessingStep } from './steps';
 import { ScreenshotReview } from './screenshot-review';
 import { AnalysisComplete } from './analysis-complete';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { StepHeading } from './step-heading';
 import { Progress } from '@/components/ui/progress';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Loader2, CheckCircle2, AlertCircle, RefreshCw, Images } from 'lucide-react';
 import { isPrivateImage } from '@/lib/report-utils';
 import type { Screenshot } from '@/types';
 import type { SiteLogin } from '../../types';
@@ -48,73 +46,28 @@ function AnalysisProgressStep({ analysisJob, captureJobId, error }: { analysisJo
       window.location.href = '/dashboard';
     }
   };
+  const isCompleted = analysisJob?.status === 'completed';
+  const problem = error ?? (analysisJob?.status === 'failed' ? analysisJob.progress?.message ?? 'Analysis failed.' : null);
+
+  if (problem) {
+    return (
+      <div className="space-y-8">
+        <StepHeading title="We couldn't finish the analysis" />
+        <p role="alert" className="max-w-[640px] text-lg text-rose-700">{problem}</p>
+      </div>
+    );
+  }
+
   return (
-    <Card className="border-slate-200 bg-white shadow-lg">
-      <CardHeader className="text-center pb-6">
-        <div className="w-16 h-16 bg-white border-2 border-slate-900 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <Loader2 className="w-8 h-8 text-slate-900 animate-spin" />
-        </div>
-        <CardTitle className="text-2xl font-semibold">Analyzing Your Website</CardTitle>
-        <p className="text-slate-600 mt-2">
-          Our AI is reviewing the captured screenshots and generating insights.
-        </p>
-        <p className="text-sm text-slate-500 mt-1">
-          You will be emailed when your analysis is complete.
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {analysisJob && (
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-sm font-medium text-slate-700">Progress</span>
-              <span className="text-sm text-slate-500">{analysisJob.progress?.percentage ?? 0}%</span>
-            </div>
-            <Progress value={analysisJob.progress?.percentage ?? 0} className="h-2" />
-            <div className="bg-slate-50 rounded-lg p-4 flex items-center gap-3">
-              {analysisJob.status === 'completed' ? (
-                <CheckCircle2 className="w-5 h-5 text-green-600 flex-shrink-0" />
-              ) : analysisJob.status === 'failed' ? (
-                <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0" />
-              ) : (
-                <Loader2 className="w-5 h-5 text-slate-500 animate-spin flex-shrink-0" />
-              )}
-              <div>
-                <Badge variant={
-                  analysisJob.status === 'completed' ? 'default' :
-                  analysisJob.status === 'failed' ? 'destructive' : 'secondary'
-                }>
-                  {(analysisJob.status ?? 'processing').replace('_', ' ').toUpperCase()}
-                </Badge>
-                <p className="text-sm text-slate-600 mt-1">{analysisJob.progress?.message ?? 'Processing...'}</p>
-              </div>
-            </div>
-
-            {analysisJob.status === 'completed' && (
-              <button
-                onClick={handleViewReport}
-                className="flex items-center justify-center w-full py-3 px-4 btn-atmo text-white font-semibold rounded-lg transition-all"
-              >
-                View Your Report
-              </button>
-            )}
-          </div>
-        )}
-
-        {!analysisJob && (
-          <div className="flex items-center justify-center gap-3 py-8 text-slate-500">
-            <Loader2 className="w-6 h-6 animate-spin" />
-            <span>Starting analysis...</span>
-          </div>
-        )}
-
-        {error && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-700">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span className="text-sm">{error}</span>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <div className="space-y-8">
+      <StepHeading title={isCompleted ? 'Your report is ready' : 'Writing your report'}>
+        {analysisJob?.progress?.message ?? 'Starting the analysis…'}
+      </StepHeading>
+      <Progress value={analysisJob?.progress?.percentage ?? 0} aria-label="Analysis progress" />
+      {isCompleted
+        ? <Button onClick={handleViewReport}>Open report</Button>
+        : <p className="text-slate-600">We&apos;ll email you when it&apos;s ready.</p>}
+    </div>
   );
 }
 
@@ -280,6 +233,8 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId, rescan }: Anal
         return (
           <ProcessingStep
             captureJob={captureJob}
+            websiteUrl={analysisData.websiteUrl}
+            screenshots={analysisData.screenshots ?? []}
             onNext={handleProcessingNext}
             onBack={previousStep}
             onRetryLogin={() => goToStep(1)}
@@ -331,74 +286,59 @@ export function AnalysisWizard({ onCancel, initialUrl, projectId, rescan }: Anal
     }
   };
 
-  const progressPercent = ((currentStep - 1) / (WIZARD_STEPS.length - 1)) * 100;
-
   // Show choice card if projectId is present and user hasn't decided yet
   if (showChoiceCard && screenshotChoice === null) {
+    const count = savedData?.screenshots.length;
     return (
-      <div className="w-full max-w-2xl mx-auto">
-        <Card className="border-slate-200 bg-white shadow-lg">
-          <CardHeader className="text-center pb-4">
-            <CardTitle className="text-2xl font-semibold">Run New Analysis</CardTitle>
-            <p className="text-slate-600 mt-2">
-              {savedData
-                ? <>This project has {savedData.screenshots.length} saved screenshot{savedData.screenshots.length === 1 ? '' : 's'} from a previous capture. Would you like to use them or take fresh ones?</>
-                : <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin text-slate-400" />Checking for saved screenshots…</span>
-              }
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-3 pb-8">
+      <div className="max-w-[760px] space-y-8">
+        <StepHeading title="Scan again">
+          {savedData
+            ? `We still have ${count} screenshot${count === 1 ? '' : 's'} from the last scan.`
+            : 'Checking for saved screenshots…'}
+        </StepHeading>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {[
+            { label: 'Take fresh screenshots', hint: 'Best if the site has changed.', onClick: () => savedData && handleRecapture(savedData) },
+            { label: 'Use the saved ones', hint: 'Skips the capture and goes straight to checking them.', onClick: handleUseSaved },
+          ].map(({ label, hint, onClick }) => (
             <button
-              onClick={handleUseSaved}
+              key={label}
+              type="button"
+              onClick={onClick}
               disabled={!savedData}
-              className="w-full flex items-start gap-4 p-4 rounded-xl border-2 border-slate-200 hover:border-teal-300 hover:bg-teal-50 transition-all text-left group disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-slate-200 disabled:hover:bg-transparent"
+              className="border p-6 text-left hover:border-slate-900 disabled:pointer-events-none disabled:opacity-50"
             >
-              <div className="p-2 bg-slate-100 rounded-lg group-hover:bg-teal-50 transition-colors">
-                <Images className="w-5 h-5 text-slate-600" />
-              </div>
-              <div>
-                <div className="font-semibold text-slate-900">Use saved screenshots</div>
-                <div className="text-sm text-slate-500 mt-0.5">
-                  {savedData
-                    ? <>Skip recapture and go straight to reviewing the {savedData.screenshots.length} existing screenshot{savedData.screenshots.length === 1 ? '' : 's'}.</>
-                    : <>Skip recapture and go straight to reviewing existing screenshots.</>
-                  }
-                </div>
-              </div>
+              <span className="block text-lg font-semibold">{label}</span>
+              <span className="mt-1 block text-slate-600">{hint}</span>
             </button>
-            <button
-              onClick={() => savedData && handleRecapture(savedData)}
-              disabled={!savedData}
-              className="w-full flex items-start gap-4 p-4 rounded-xl border-2 border-slate-200 hover:border-slate-400 hover:bg-slate-50 transition-all text-left group disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-slate-200 disabled:hover:bg-transparent"
-            >
-              <div className="p-2 bg-slate-100 rounded-lg group-hover:bg-slate-200 transition-colors">
-                <RefreshCw className="w-5 h-5 text-slate-600" />
-              </div>
-              <div>
-                <div className="font-semibold text-slate-900">Take fresh screenshots</div>
-                <div className="text-sm text-slate-500 mt-0.5">
-                  Re-crawl the site and capture new screenshots from scratch.
-                </div>
-              </div>
-            </button>
-          </CardContent>
-        </Card>
+          ))}
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="w-full max-w-2xl mx-auto space-y-6">
-      {/* Step indicator */}
-      <div className="space-y-2">
-        <div className="flex justify-between text-xs text-slate-500">
-          <span>Step {currentStep} of {WIZARD_STEPS.length}</span>
-          <span>{WIZARD_STEPS[currentStep - 1]?.title}</span>
-        </div>
-        <Progress value={progressPercent} className="h-1.5" />
-      </div>
+  // The last step only shows when a finished report could not be opened
+  const steps = WIZARD_STEPS.slice(0, 6);
 
-      {renderStep()}
+  return (
+    <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-16">
+      <p className="text-slate-600 lg:hidden">
+        Step {Math.min(currentStep, steps.length)} of {steps.length}: {steps[Math.min(currentStep, steps.length) - 1].title}
+      </p>
+      <ol className="hidden self-start border-t lg:block">
+        {steps.map(({ title }, i) => {
+          const step = i + 1;
+          const color = step < currentStep ? 'text-teal-700' : step === currentStep ? 'font-semibold' : 'text-slate-600';
+          return (
+            <li key={title} aria-current={step === currentStep ? 'step' : undefined} className={`flex min-h-[47px] items-center border-b last:border-b-0 ${color}`}>
+              <span className="w-[30px]">{step}</span>
+              <span className="flex-1">{title}</span>
+              {step < currentStep && <span>Done</span>}
+            </li>
+          );
+        })}
+      </ol>
+      <div className="min-w-0">{renderStep()}</div>
     </div>
   );
 }

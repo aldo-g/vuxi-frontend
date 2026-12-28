@@ -16,17 +16,17 @@ type Item = { title: string; where: string; reason?: string };
 function Group({ heading, color, items, empty, limit = Infinity }: { heading: string; color: string; items: Item[]; empty: string; limit?: number }) {
   return (
     <div>
-      <h3 className={`font-semibold mb-3 ${color}`}>{heading} ({items.length})</h3>
-      {items.length === 0 && <p className="text-sm text-slate-500">{empty}</p>}
-      <ul className="space-y-3">
+      <h3 className={`mb-4 border-b-2 border-current pb-3 text-lg font-semibold ${color}`}>{heading} ({items.length})</h3>
+      {items.length === 0 && <p className="text-slate-600">{empty}</p>}
+      <ul className="space-y-4">
         {items.slice(0, limit).map(({ title, where, reason }, i) => (
-          <li key={i} className="text-sm">
-            <span className="block text-slate-900">{title}</span>
-            <span className="block text-slate-500 break-words">{where}{reason && `: ${reason}`}</span>
+          <li key={i} className="leading-snug">
+            <span className="block text-[17px]">{title}</span>
+            <span className="block break-words text-[15px] text-slate-600">{where}{reason && `: ${reason}`}</span>
           </li>
         ))}
       </ul>
-      {items.length > limit && <p className="mt-3 text-sm text-slate-500">And {items.length - limit} more in the pages below.</p>}
+      {items.length > limit && <p className="mt-4 text-[15px] text-slate-600">And {items.length - limit} more in the pages below.</p>}
     </div>
   );
 }
@@ -42,17 +42,16 @@ export function ScanChanges({ changes, pages }: ScanChangesProps) {
   const unclear = withStatus('unclear').length;
 
   return (
-    <section className="bg-white rounded-2xl border border-slate-200/70 shadow-lg p-6 sm:p-8 mb-10">
-      <h2 className="text-xl font-semibold text-slate-900">What changed since your last report</h2>
-      <p className="text-sm text-slate-500 mt-1 mb-6">
-        We checked the problems from <Link href={`/report/${changes.previousReportId}`} className="text-teal-700 hover:underline">your last report</Link> again.
+    <div>
+      <p className="mb-8 text-[17px] text-slate-600">
+        We checked the problems from <Link href={`/report/${changes.previousReportId}`} className="text-teal-700 underline hover:text-slate-900">your last report</Link> again.
         {unclear > 0 && ` ${unclear} could not be checked this time.`}
       </p>
-      <div className="grid md:grid-cols-3 gap-8">
+      <div className="grid gap-10 md:grid-cols-3">
         <Group heading="Fixed" color="text-teal-700" items={withStatus('fixed')} empty="Nothing yet." />
-        <Group heading="Still there" color="text-rose-600" items={withStatus('still_there')} empty="None that we could see." />
-        <Group heading="Newly found" color="text-amber-700" items={found} limit={4} empty="Nothing new." />
+        <Group heading="Still there" color="text-rose-700" items={withStatus('still_there')} empty="None that we could see." />
+        <Group heading="Newly found" color="text-amber-800" items={found} limit={4} empty="Nothing new." />
       </div>
-    </section>
+    </div>
   );
 }

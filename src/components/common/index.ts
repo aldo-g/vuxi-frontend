@@ -1,4 +1,7 @@
+export { Brackets } from './brackets';
 export { FormattedDate } from './formatted-date';
+export { ReportIssue } from './report-issue';
+export { Section } from './section';
 export { LoadingSpinner } from './loading-spinner';
 export { PageLoading } from './page-loading';
 export { PageError } from './page-error';

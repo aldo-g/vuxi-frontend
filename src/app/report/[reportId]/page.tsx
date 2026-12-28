@@ -22,16 +22,13 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { ExternalLink, ChevronRight, Zap, Lightbulb, ListChecks, MapIcon, Palette, Trophy, Route, FileText, TrendingUp, ShieldCheck, MessageSquareHeart, RefreshCw, Target as TargetIcon, CheckCircle2, AlertTriangleIcon, AlertCircle, Bug, X, Download } from "lucide-react";
-
-// Migrated Components
-import { ExecutiveSummary, ReportShareButton, ScanChanges, ScoreComparison, TopProblems, VisitorTasks } from "@/features/reports";
+import { FormattedDate, PageError, PageLoading, ReportIssue, Section } from "@/components/common";
+import { Header } from "@/components/layout/header";
+import { ReportShareButton, ScanChanges, ScoreComparison, TopProblems, VisitorTasks } from "@/features/reports";
 import type { ScanChangesData, ScoreComparisonProps, TopProblem, VisitorTask, Walkthrough } from "@/features/reports";
-import { FormattedDate } from "@/components/common";
 
 // --- Interfaces from original Index.tsx ---
 interface PageIssue {
@@ -89,6 +86,8 @@ interface ReportData {
   isOwner?: boolean;
   shareToken?: string | null;
   comparison?: ScoreComparisonProps | null;
+  screenshots?: Record<string, string>;
+  screenshotsByUrl?: Record<string, string[]>;
   // Missing from reports made before these existed
   top_problems?: TopProblem[];
   visitor_tasks?: VisitorTask[];
@@ -114,7 +113,7 @@ const fetchReportData = async (reportId: string | undefined, shareQuery: string)
     if (!response.ok) {
         throw new Error(`Report not found (${response.status})`);
     }
-    const { reportData: data, captureJobId, project, isOwner, shareToken, comparison } = await response.json();
+    const { reportData: data, captureJobId, project, isOwner, shareToken, comparison, screenshots, screenshotsByUrl } = await response.json();
     if (!data.overall_summary) {
         data.overall_summary = {
             executive_summary: "Executive summary not available.",
@@ -133,6 +132,9 @@ const fetchReportData = async (reportId: string | undefined, shareQuery: string)
     data.isOwner = isOwner;
     data.shareToken = shareToken;
     data.comparison = comparison;
+    // The page analysis reads these from the same cached query
+    data.screenshots = screenshots;
+    data.screenshotsByUrl = screenshotsByUrl;
     return data;
 };
 
@@ -146,7 +148,7 @@ const getScoreBoxClasses = (score: number): string => {
 const getOverallScoreStatusText = (score: number) => {
   if (score >= 8) return "Excellent";
   if (score >= 6) return "Good";
-  return "Needs Work";
+  return "Needs work";
 };
 
 const getProgressColorClass = (score: number): string => {
@@ -156,11 +158,24 @@ const getProgressColorClass = (score: number): string => {
   return "bg-rose-300";
 };
 
-const getScoreColorTextClass = (score: number): string => {
-  if (score >= 8) return "text-teal-700";
-  if (score >= 6) return "text-teal-600";
-  if (score >= 4) return "text-amber-600";
-  return "text-rose-600";
+/** Matches how the API keys screenshotsByUrl. */
+const normalizeUrl = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    parsed.hostname = parsed.hostname.replace(/^www\./, '');
+    if (parsed.pathname === '/') parsed.pathname = '';
+    return parsed.href.replace(/\/$/, '');
+  } catch {
+    return url.replace(/\/$/, '');
+  }
+};
+
+const describeScore = (score: number, previous?: number | null) => {
+  const status = getOverallScoreStatusText(score);
+  if (previous == null) return `${status}.`;
+  const change = Math.round((score - previous) * 10) / 10;
+  const words = change > 0 ? `up ${change} from` : change < 0 ? `down ${-change} from` : 'the same as';
+  return `${status}, and ${words} your last report. The line marks your last score.`;
 };
 
 const extractPageRoleAnalysis = (content: string | undefined): string | null => {
@@ -259,75 +274,56 @@ const parseDetailedAnalysisSections = (content: string | undefined, sectionScore
   return parsedSections;
 };
 
+const Markdown = ({ children }: { children: string }) => (
+    <div className="prose max-w-[760px] text-slate-600">
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
+    </div>
+);
+
 const MarkdownSectionRenderer: React.FC<{
-    title: string; mainContent: string; subsections: Array<{ title: string; content: string }>;
-    performanceSummary?: string; goalAchievementAssessment?: string;
-    icon?: React.ElementType; sectionKey: string;
-}> = ({ title, mainContent, subsections, performanceSummary, goalAchievementAssessment, icon: Icon, sectionKey }) => (
-    <div className="space-y-6">
-        {mainContent && mainContent.trim() && (
-            <div className="prose prose-lg max-w-none text-slate-700 leading-relaxed">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{mainContent}</ReactMarkdown>
+    mainContent: string; subsections: Array<{ title: string; content: string }>;
+    performanceSummary?: string; goalAchievementAssessment?: string; sectionKey: string;
+}> = ({ mainContent, subsections, performanceSummary, goalAchievementAssessment, sectionKey }) => (
+    <div className="space-y-8">
+        {mainContent.trim() && <Markdown>{mainContent}</Markdown>}
+
+        {goalAchievementAssessment && (
+            <div>
+                <h3 className="mb-2 text-lg font-semibold">Does the site meet its goal?</h3>
+                <Markdown>{goalAchievementAssessment}</Markdown>
             </div>
-        )}
-        
-        {sectionKey === 'key-findings' && (
-            <>
-                {goalAchievementAssessment && (
-                    <div className="p-6 bg-teal-50/60 border border-teal-100 rounded-xl shadow-sm">
-                        <div className="flex items-center gap-3 mb-3">
-                            <TargetIcon className="w-6 h-6 text-slate-600 flex-shrink-0" />
-                            <h4 className="text-xl font-semibold text-slate-800">Goal Achievement Assessment</h4>
-                        </div>
-                        <div className="prose prose-base max-w-none text-slate-600 leading-relaxed">
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>{goalAchievementAssessment}</ReactMarkdown>
-                        </div>
-                    </div>
-                )}
-            </>
         )}
 
-        {subsections && subsections.length > 0 && (
-            <div className="space-y-4">
-                {subsections.map((sub, idx) => (
-                    <div key={idx}>
-                        {/* Screen: collapsible accordion */}
-                        <Accordion type="single" collapsible className="w-full print-hide">
-                            <AccordionItem value={`subsection-${sectionKey}-${idx}`} className="border bg-white rounded-lg shadow-sm data-[state=open]:shadow-md overflow-hidden">
-                                <AccordionTrigger className="text-lg font-semibold text-slate-700 hover:text-teal-700 py-4 px-6 bg-slate-50/80 hover:bg-slate-100/90 transition-colors w-full text-left data-[state=open]:bg-slate-100 data-[state=open]:border-b border-slate-200">
-                                    {sub.title}
-                                </AccordionTrigger>
-                                <AccordionContent className="pt-4 pb-6 px-6">
-                                    <div className="prose prose-base max-w-none text-slate-600 leading-relaxed">
-                                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{sub.content}</ReactMarkdown>
-                                    </div>
-                                </AccordionContent>
-                            </AccordionItem>
-                        </Accordion>
-                        {/* Print: always visible */}
-                        <div className="print-only border bg-white rounded-lg overflow-hidden">
-                            <div className="text-lg font-semibold text-slate-700 py-4 px-6 bg-slate-50/80 border-b border-slate-200">
-                                {sub.title}
-                            </div>
-                            <div className="pt-4 pb-6 px-6 prose prose-base max-w-none text-slate-600 leading-relaxed">
-                                <ReactMarkdown remarkPlugins={[remarkGfm]}>{sub.content}</ReactMarkdown>
-                            </div>
+        {subsections.length > 0 && (
+            <div>
+                {/* Screen: collapsible accordion */}
+                <Accordion type="multiple" className="print-hide border-t">
+                    {subsections.map((sub, idx) => (
+                        <AccordionItem key={idx} value={`subsection-${sectionKey}-${idx}`}>
+                            <AccordionTrigger className="py-5 text-left text-lg font-semibold">{sub.title}</AccordionTrigger>
+                            <AccordionContent className="pb-6"><Markdown>{sub.content}</Markdown></AccordionContent>
+                        </AccordionItem>
+                    ))}
+                </Accordion>
+                {/* Print: always visible */}
+                <div className="print-only">
+                    {subsections.map((sub, idx) => (
+                        <div key={idx} className="border-t py-4">
+                            <h4 className="mb-2 text-lg font-semibold">{sub.title}</h4>
+                            <Markdown>{sub.content}</Markdown>
                         </div>
-                    </div>
-                ))}
-            </div>
-        )}
-        {sectionKey === 'key-findings' && performanceSummary && (
-            <div className="p-6 bg-teal-50/60 border border-teal-100 rounded-xl shadow-sm mt-6">
-                <div className="flex items-center gap-3 mb-3">
-                    <Zap className="w-6 h-6 text-slate-600 flex-shrink-0" />
-                    <h4 className="text-xl font-semibold text-slate-800">Performance Snapshot</h4>
+                    ))}
                 </div>
-                <p className="text-slate-600 leading-relaxed text-base">{performanceSummary}</p>
             </div>
         )}
-        {(!mainContent || !mainContent.trim()) && (!subsections || subsections.length === 0) && sectionKey !== 'key-findings' && (
-            <p className="text-slate-500 p-4 text-center">No specific details available for this section.</p>
+        {performanceSummary && (
+            <div>
+                <h3 className="mb-2 text-lg font-semibold">Performance</h3>
+                <p className="max-w-[760px] text-slate-600">{performanceSummary}</p>
+            </div>
+        )}
+        {!mainContent.trim() && subsections.length === 0 && sectionKey !== 'key-findings' && (
+            <p className="text-slate-600">There are no details for this section.</p>
         )}
     </div>
 );
@@ -338,10 +334,6 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
     const shareQuery = searchParams.share ? `?share=${encodeURIComponent(searchParams.share)}` : "";
     const [activeDetailedTab, setActiveDetailedTab] = useState("key-findings");
     const [showDetails, setShowDetails] = useState(false);
-    const [bugReportOpen, setBugReportOpen] = useState(false);
-    const [bugMessage, setBugMessage] = useState("");
-    const [bugSending, setBugSending] = useState(false);
-    const [bugSent, setBugSent] = useState(false);
     const { user } = useCurrentUser();
 
     const { data: reportData, isLoading, error, isError } = useQuery<ReportData, Error>({
@@ -473,28 +465,11 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
         }
     }, [reportData, reportId]);
 
-    useEffect(() => {
-        if (overallScore > 0) {
-            const timer = setTimeout(() => {
-                const scoreRing = document.querySelector('.score-ring-progress') as SVGCircleElement;
-                if (scoreRing) {
-                    const circumference = 2 * Math.PI * 45;
-                    const offset = circumference - ((overallScore / 10) * circumference);
-                    scoreRing.style.strokeDashoffset = offset.toString();
-                    if (overallScore >= 8) scoreRing.style.stroke = '#10b981';
-                    else if (overallScore >= 6) scoreRing.style.stroke = '#f59e0b';
-                    else scoreRing.style.stroke = '#f43f5e';
-                }
-            }, 100);
-            return () => clearTimeout(timer);
-        }
-    }, [overallScore]);
-
-    const sectionDetails: { [key: string]: { icon: React.ElementType; title: string } } = {
-        'key-findings': { icon: Lightbulb, title: "Key Findings" },
-        'strategic-recommendations': { icon: ListChecks, title: "Strategic Recommendations" },
-        'overall-theme-assessment': { icon: Palette, title: "Overall Theme Assessment" },
-        'implementation-roadmap': { icon: Route, title: "Implementation Roadmap" },
+    const sectionDetails: { [key: string]: { title: string } } = {
+        'key-findings': { title: "Key findings" },
+        'strategic-recommendations': { title: "Recommendations" },
+        'overall-theme-assessment': { title: "Overall theme" },
+        'implementation-roadmap': { title: "What to do when" },
     };
 
     useEffect(() => {
@@ -512,277 +487,152 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
         }
     }, [parsedDetailedSections, activeDetailedTab, sectionDetails]);
     
-    if (isLoading) return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50">
-            <div className="flex flex-col items-center gap-6">
-                <div className="relative h-16 w-16">
-                    <div className="absolute inset-0 rounded-full border-4 border-slate-200" />
-                    <div className="absolute inset-0 rounded-full border-4 border-slate-400 border-t-transparent animate-spin" />
-                </div>
-                <div className="text-center space-y-1">
-                    <p className="text-lg font-semibold text-slate-800">Loading Report</p>
-                    <p className="text-sm text-slate-500">Fetching your analysis results...</p>
-                </div>
-            </div>
-        </div>
-    );
-    if (isError) return <div className="min-h-screen flex items-center justify-center">Error: {error.message}</div>;
-    if (!reportData) return <div className="min-h-screen flex items-center justify-center">No report data found.</div>;
+    if (isLoading) return <PageLoading message="Loading your report…" />;
+    if (isError || !reportData) return <PageError error={error} />;
 
-    const { overall_summary } = reportData;
+    const pageHref = (pageId: string) => `/report/${reportId}/page/${pageId}${shareQuery}`;
+    const { changes, comparison, project } = reportData;
     const hasWalkthroughs = pageAnalyses.some(page => page.walkthrough);
-
-    async function handleSendIssue() {
-        if (!bugMessage.trim() || bugSending) return;
-        setBugSending(true);
-        try {
-            await fetch('/api/report-issue', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: bugMessage, context: `Report ${reportId}`, userName: user?.Name, userEmail: user?.email }),
-            });
-            setBugSent(true);
-            setTimeout(() => {
-                setBugReportOpen(false);
-                setBugMessage('');
-                setBugSent(false);
-            }, 1500);
-        } finally {
-            setBugSending(false);
-        }
-    }
+    const failedPages = reportData.metadata?.failed_pages ?? [];
+    const host = project?.baseUrl?.replace(/^https?:\/\/|\/$/g, '');
+    const previousScore = comparison?.previous.overall;
+    const detailedKeys = Object.keys(sectionDetails).filter(key => parsedDetailedSections[key]);
+    const context = [
+        ['Industry', analysisContext?.industry],
+        ['Audience', analysisContext?.targetAudience],
+        ['Goal', analysisContext?.primaryGoal],
+        ['Purpose', analysisContext?.sitePurpose],
+    ].filter(([, value]) => value);
 
     return (
         <>
-        <div className="min-h-screen bg-slate-50">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-                <div className="mb-10 flex items-center justify-between print-hide">
-                    <Link href={user ? "/dashboard" : "/"} className="inline-flex items-center gap-2 text-sm text-slate-500 hover:text-slate-900 font-medium transition-colors group">
-                        <ChevronRight className="w-4 h-4 rotate-180 group-hover:-translate-x-0.5 transition-transform" />
-                        {user ? "Dashboard" : "Home"}
-                    </Link>
-                    <div className="flex flex-wrap items-center justify-end gap-3">
-                    {reportData.isOwner && reportData.project?.baseUrl && (
-                        <Link
-                            href={`/create-analysis?url=${encodeURIComponent(reportData.project.baseUrl)}&projectId=${reportData.project.id}&rescan=1`}
-                            className="inline-flex items-center gap-2 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-sm font-medium px-4 py-2.5 rounded-lg transition-colors"
-                        >
-                            <RefreshCw className="w-4 h-4" />
-                            Scan again
-                        </Link>
-                    )}
-                    {reportData.isOwner && (
-                        <ReportShareButton reportId={reportId} initialToken={reportData.shareToken ?? null} />
-                    )}
-                    <button
-                        onClick={() => window.print()}
-                        className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium px-4 py-2.5 rounded-lg shadow transition-colors duration-200"
-                    >
-                        <Download className="w-4 h-4" />
-                        Export PDF
-                    </button>
+            <Header link={user ? { href: "/dashboard", label: "All projects" } : { href: "/", label: "Home" }}>
+                {reportData.isOwner && project?.baseUrl && (
+                    <Button asChild variant="outline">
+                        <Link href={`/create-analysis?url=${encodeURIComponent(project.baseUrl)}&projectId=${project.id}&rescan=1`}>Scan again</Link>
+                    </Button>
+                )}
+                <Button variant="outline" onClick={() => window.print()}>Export PDF</Button>
+                {reportData.isOwner && <ReportShareButton reportId={reportId} initialToken={reportData.shareToken ?? null} />}
+            </Header>
+            <main>
+                <div className="wrap">
+                    <div className="border-b py-14">
+                        <p className="mb-4 text-slate-600">
+                            {host && `${host}, `}{totalPagesAnalyzed} page{totalPagesAnalyzed === 1 ? '' : 's'}
+                            {analysisDate && <>, <FormattedDate dateString={analysisDate} /></>}
+                        </p>
+                        <div className="grid gap-10 lg:grid-cols-2 lg:gap-12">
+                            <div>
+                                <h1 className="mb-5 break-words text-hero">{organizationName}</h1>
+                                <p className="whitespace-pre-line text-lg">{mainExecutiveSummary}</p>
+                                {failedPages.length > 0 && (
+                                    <p className="mt-5 break-words text-amber-800">
+                                        We could not analyse these pages, so they are not in the scores: {failedPages.join(", ")}
+                                    </p>
+                                )}
+                            </div>
+                            <div>
+                                <p className="font-display font-semibold tracking-[-0.02em]">
+                                    <span className="text-[88px] leading-none sm:text-[120px]">{overallScore.toFixed(1)}</span>
+                                    <span className="text-2xl text-slate-600"> /10</span>
+                                </p>
+                                <div aria-hidden className="relative mb-6 mt-5 h-3 bg-slate-200">
+                                    <div className="h-full bg-teal-700" style={{ width: `${overallScore * 10}%` }} />
+                                    {previousScore != null && <div className="absolute -inset-y-1.5 w-0.5 bg-slate-900" style={{ left: `${previousScore * 10}%` }} />}
+                                </div>
+                                <p className="text-slate-600">{describeScore(overallScore, previousScore)}</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
-                <header className="text-center mb-10">
-                    <p className="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-2">Web Analysis Report</p>
-                    <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-3 tracking-tight">
-                        <span className="text-gradient-atmo">
-                            {organizationName}
-                        </span>
-                    </h1>
-                    {analysisDate && (
-                      <p className="text-base text-slate-500">
-                          Conducted on <FormattedDate dateString={analysisDate} />
-                      </p>
-                    )}
-                    {!!reportData.metadata?.failed_pages?.length && (
-                      <p className="mt-3 text-sm text-amber-700 break-words">
-                          These pages could not be analyzed and are not included in the scores: {reportData.metadata.failed_pages.join(", ")}
-                      </p>
-                    )}
-                </header>
 
-                {reportData.changes && <ScanChanges changes={reportData.changes} pages={reportData.page_analyses} />}
                 {!!reportData.top_problems?.length && (
                     <TopProblems
                         problems={reportData.top_problems}
                         pages={reportData.page_analyses}
                         tasks={reportData.visitor_tasks ?? []}
-                        pageHref={(pageId) => `/report/${reportId}/page/${pageId}${shareQuery}`}
+                        pageHref={pageHref}
                     />
                 )}
                 {!!reportData.visitor_tasks?.length && <VisitorTasks tasks={reportData.visitor_tasks} loggedIn={reportData.logged_in} />}
 
-                <section className="grid lg:grid-cols-3 gap-6 mb-10">
-                    <div className="lg:col-span-2 flex flex-col">
-                        <ExecutiveSummary
-                            summary={{
-                                executive_summary: mainExecutiveSummary,
-                                overall_score: overallScore,
-                                total_pages_analyzed: totalPagesAnalyzed
-                            }}
-                            analysisContext={analysisContext}
-                        />
-                    </div>
-                    <div className="lg:col-span-1">
-                        <Card className="bg-white rounded-2xl border border-slate-200/70 shadow-lg h-full flex flex-col">
-                            <CardHeader className="p-6 sm:p-8 pb-4 border-b border-slate-100">
-                                <CardTitle className="flex items-center gap-3 text-slate-900">
-                                    <div className="h-8 w-8 bg-white border-2 border-slate-900 rounded-xl flex items-center justify-center">
-                                        <Trophy className="w-4 h-4 text-slate-900" />
-                                    </div>
-                                    <span className="text-xl font-semibold">Overall Site Score</span>
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="p-6 sm:p-8 flex flex-col items-center justify-center flex-1">
-                                <div className="relative mb-4 score-ring-container">
-                                    <svg className="score-ring transform -rotate-90" width="120" height="120">
-                                        <circle cx="60" cy="60" r="45" fill="none" stroke="#e2e8f0" strokeWidth="8" />
-                                        <circle className="score-ring-progress" cx="60" cy="60" r="45" fill="none" strokeWidth="8" strokeLinecap="round" strokeDasharray={`${2 * Math.PI * 45}`} strokeDashoffset={`${2 * Math.PI * 45}`} style={{ transition: 'stroke-dashoffset 1.5s cubic-bezier(0.4, 0, 0.2, 1) .5s' }} />
-                                    </svg>
-                                    <div className="absolute inset-0 flex items-center justify-center">
-                                        <div className="text-center">
-                                            <div className="text-3xl font-bold text-slate-900">{overallScore.toFixed(1)}</div>
-                                            <div className="text-sm text-slate-500 font-medium">/10</div>
-                                        </div>
-                                    </div>
-                                </div>
-                                {/* Print fallback for score ring */}
-                                <div className="print-score-display items-center justify-center mb-4">
-                                    <div className={`text-5xl font-bold px-6 py-4 rounded-2xl border-2 ${getScoreBoxClasses(overallScore)}`}>
-                                        {overallScore.toFixed(1)}<span className="text-2xl font-medium">/10</span>
-                                    </div>
-                                </div>
-                                <div className="text-center w-full">
-                                    <Badge variant="outline" className={`text-sm font-semibold mb-3 px-3 py-1.5 border ${getScoreBoxClasses(overallScore)}`}>
-                                        {getOverallScoreStatusText(overallScore)}
-                                    </Badge>
-                                    <p className="text-xs text-slate-500 leading-relaxed">{siteScoreExplanation}</p>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
-                </section>
-                
-                {reportData.comparison && <ScoreComparison {...reportData.comparison} />}
-
-                {/* Detailed tabs section */}
-                {hasWalkthroughs && (
-                    <div className="print-hide text-center">
-                        <button
-                            type="button"
-                            onClick={() => setShowDetails(!showDetails)}
-                            aria-expanded={showDetails}
-                            className="text-sm font-medium text-teal-700 hover:underline"
-                        >
-                            {showDetails ? "Hide detailed findings" : "See detailed findings"}
-                        </button>
-                    </div>
-                )}
-                <section className={`mt-10 ${hasWalkthroughs && !showDetails ? "screen-only-hidden" : ""}`}>
-                    <h2 className="text-3xl font-bold text-slate-900 mb-8 tracking-tight">Detailed Findings</h2>
-                    {Object.keys(parsedDetailedSections).filter(key => key !== 'executive-summary' && sectionDetails[key]).length > 0 ? (
-                        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xl overflow-hidden">
-                            <Tabs value={activeDetailedTab} onValueChange={setActiveDetailedTab} className="w-full">
-                                <div className="border-b border-slate-200 bg-gradient-to-r from-slate-50/90 to-white/90 backdrop-blur-sm px-4 sm:px-6 py-3">
-                                    <TabsList className="grid w-full grid-cols-2 sm:flex sm:w-auto bg-transparent p-0 h-auto gap-1 sm:gap-2 justify-start overflow-x-auto scrollbar-hide">
-                                        {Object.keys(sectionDetails).map((key) => {
-                                            if (key === 'executive-summary') return null;
-                                            const sectionInfo = sectionDetails[key];
-                                            const Icon = sectionInfo?.icon;
-                                            return parsedDetailedSections[key] ? (
-                                                <TabsTrigger
-                                                    key={key}
-                                                    value={key}
-                                                    className="group flex items-center justify-center sm:justify-start text-center sm:text-left gap-2.5 px-4 py-3 h-auto sm:min-h-[56px] whitespace-nowrap rounded-lg border-2 border-transparent bg-slate-100/80 hover:bg-slate-200/80 data-[state=active]:bg-white data-[state=active]:border-teal-200 data-[state=active]:shadow-md data-[state=active]:text-teal-800 text-slate-600 font-medium transition-all duration-300 flex-shrink-0 text-xs sm:text-sm"
-                                                >
-                                                    {Icon && (
-                                                        <div className="flex-shrink-0 w-7 h-7 rounded-md bg-slate-200 group-data-[state=active]:bg-teal-50 flex items-center justify-center transition-colors duration-300">
-                                                            <Icon className="w-3.5 h-3.5 group-data-[state=active]:text-teal-800" />
-                                                        </div>
-                                                    )}
-                                                    <span className="font-semibold">
-                                                        {sectionInfo?.title || parsedDetailedSections[key]!.title}
-                                                    </span>
-                                                </TabsTrigger>
-                                            ) : null;
-                                        })}
-                                    </TabsList>
-                                </div>
-
-                                <div className="p-6 sm:p-8">
-                                    {Object.keys(parsedDetailedSections).map((key) => {
-                                        if (key === 'executive-summary') return null;
-                                        return parsedDetailedSections[key] && sectionDetails[key] && (
-                                            <TabsContent key={key} value={key} className="mt-0 focus-visible:ring-0 focus-visible:ring-offset-0 outline-none">
-                                                <h3 className="print-tab-heading">{sectionDetails[key]!.title}</h3>
-                                                <MarkdownSectionRenderer
-                                                    title={parsedDetailedSections[key]!.title}
-                                                    mainContent={parsedDetailedSections[key]!.content}
-                                                    subsections={parsedDetailedSections[key]!.subsections}
-                                                    performanceSummary={key === 'key-findings' ? performanceSummary : undefined}
-                                                    goalAchievementAssessment={key === 'key-findings' ? goalAchievement : undefined}
-                                                    icon={sectionDetails[key]!.icon}
-                                                    sectionKey={key}
-                                                />
-                                            </TabsContent>
-                                        )
-                                    })}
-                                </div>
-                            </Tabs>
+                {(changes || comparison) && (
+                    <Section>
+                        <h2 className="mb-3 text-section">What changed since your last report</h2>
+                        <div className="space-y-14">
+                            {changes && <ScanChanges changes={changes} pages={reportData.page_analyses} />}
+                            {comparison && <ScoreComparison {...comparison} />}
                         </div>
-                    ) : (
-                        <Card className="text-center p-10 border-slate-200/80 bg-white shadow-lg">
-                            <FileText className="w-16 h-16 text-slate-400 mx-auto mb-6"/>
-                            <p className="text-slate-600 text-xl font-medium mb-2">Detailed Overview Not Available</p>
-                            <p className="text-sm text-slate-500">
-                                The comprehensive markdown content could not be loaded or parsed correctly.
-                            </p>
-                        </Card>
-                    )}
-                </section>
+                    </Section>
+                )}
 
-                <section className={`${hasWalkthroughs && !showDetails ? "mt-10" : "mt-20"} print-hide`}>
-                    <h2 className="text-3xl font-bold text-slate-900 mb-8 tracking-tight">Page-by-Page Analysis</h2>
-                    <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-8">
-                        {pageAnalyses.map((page) => (
-                            <Link key={page.id} href={`/report/${reportId}/page/${page.id}${shareQuery}`} className="group block">
-                                <Card className="h-full flex flex-col hover:shadow-xl transition-shadow">
-                                    <CardHeader className="p-6 pb-4">
-                                        <div className="flex justify-between items-start mb-3">
-                                            <CardTitle className="text-xl font-semibold text-slate-800 group-hover:text-slate-900 transition-colors duration-300">
-                                                {page.title}
-                                            </CardTitle>
-                                            <div className={`flex items-center justify-center text-base font-bold p-1.5 px-3 rounded-lg min-w-[40px] h-9 border ${getScoreBoxClasses(page.overall_score)} shadow-sm`}>
-                                                {page.overall_score}/10
-                                            </div>
-                                        </div>
-                                        <CardDescription className="flex items-center gap-1.5 text-xs text-slate-500 pt-1 truncate">
-                                            <ExternalLink className="h-3.5 w-3.5 flex-shrink-0" />
-                                            <span className="truncate font-mono" title={page.url}>{page.url}</span>
-                                        </CardDescription>
-                                    </CardHeader>
-                                    <CardContent className="p-6 pt-0 flex-grow">
-                                        <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
-                                            {page.summary}
-                                        </p>
-                                    </CardContent>
-                                    <CardFooter className="p-6 pt-4 mt-auto border-t border-slate-100/90">
-                                        <div className="text-sm font-semibold text-teal-600 group-hover:text-teal-800 flex items-center gap-1.5 transition-colors duration-300">
-                                            {page.walkthrough
-                                                ? `Walk through ${page.walkthrough.steps.length} problem${page.walkthrough.steps.length === 1 ? "" : "s"}`
-                                                : "View Detailed Analysis"}
-                                            <ChevronRight className="h-4 w-4 transform transition-transform duration-300 group-hover:translate-x-1" />
-                                        </div>
-                                    </CardFooter>
-                                </Card>
-                            </Link>
-                        ))}
+                <Section muted className="print-hide">
+                    <h2 className="mb-8 text-section">Every page</h2>
+                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                        {pageAnalyses.map((page) => {
+                            const image = page.walkthrough?.imageUrl ?? reportData.screenshotsByUrl?.[normalizeUrl(page.url)]?.[0];
+                            const problemCount = page.walkthrough?.steps.length ?? page.key_issues?.length ?? 0;
+                            return (
+                                <Link key={page.id} href={pageHref(page.id)} title={page.url} className="flex flex-col border bg-white hover:border-slate-900">
+                                    {image && <img src={image} alt="" loading="lazy" className="aspect-[16/10] w-full border-b object-cover object-top" />}
+                                    <span className="mt-auto flex items-start justify-between gap-4 p-5">
+                                        <span className="min-w-0">
+                                            <span className="block break-words text-lg font-semibold">{page.title}</span>
+                                            <span className="block text-[15px] text-slate-600">{problemCount} problem{problemCount === 1 ? '' : 's'}</span>
+                                        </span>
+                                        <span className="font-display text-2xl font-semibold">{page.overall_score}<span className="text-sm text-slate-600">/10</span></span>
+                                    </span>
+                                </Link>
+                            );
+                        })}
                     </div>
-                </section>
+                    {/* Reports made before walkthroughs existed always show the findings */}
+                    {hasWalkthroughs && (
+                        <Button variant="outline" className="mt-9" onClick={() => setShowDetails(!showDetails)} aria-expanded={showDetails}>
+                            {showDetails ? "Hide detailed findings" : "See detailed findings"}
+                        </Button>
+                    )}
+                </Section>
+
+                <Section className={hasWalkthroughs && !showDetails ? "screen-only-hidden" : undefined}>
+                    <h2 className="mb-6 text-section">Detailed findings</h2>
+                    <p className="mb-8 max-w-[760px] text-[17px] text-slate-600"><strong className="font-semibold text-slate-900">Why this score.</strong> {siteScoreExplanation}</p>
+                    {context.length > 0 && (
+                        <dl className="mb-10 max-w-[760px] border-t">
+                            {context.map(([label, value]) => (
+                                <div key={label} className="grid grid-cols-[96px_minmax(0,1fr)] gap-4 border-b py-3">
+                                    <dt className="text-slate-600">{label}</dt>
+                                    <dd>{value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    )}
+                    {detailedKeys.length > 0 ? (
+                        <Tabs value={activeDetailedTab} onValueChange={setActiveDetailedTab}>
+                            <TabsList>
+                                {detailedKeys.map((key) => <TabsTrigger key={key} value={key}>{sectionDetails[key].title}</TabsTrigger>)}
+                            </TabsList>
+                            {detailedKeys.map((key) => (
+                                <TabsContent key={key} value={key} className="mt-8">
+                                    <h3 className="print-tab-heading">{sectionDetails[key].title}</h3>
+                                    <MarkdownSectionRenderer
+                                        mainContent={parsedDetailedSections[key].content}
+                                        subsections={parsedDetailedSections[key].subsections}
+                                        performanceSummary={key === 'key-findings' ? performanceSummary : undefined}
+                                        goalAchievementAssessment={key === 'key-findings' ? goalAchievement : undefined}
+                                        sectionKey={key}
+                                    />
+                                </TabsContent>
+                            ))}
+                        </Tabs>
+                    ) : (
+                        <p className="text-slate-600">There are no detailed findings for this report.</p>
+                    )}
+                </Section>
 
                 {/* ── Print-only: full page analyses ── */}
-                <section className="print-only mt-0">
+                <section className="print-only wrap">
                     {pageAnalyses.map((page, pageIdx) => {
                         const sections = page.sections && page.sections.length > 0
                             ? page.sections.map(s => ({ ...s, score: typeof s.score === 'number' ? s.score : 5 }))
@@ -897,64 +747,8 @@ export default function ReportOverviewPage({ params, searchParams }: { params: {
                         );
                     })}
                 </section>
-            </div>
-        </div>
-
-      {/* Floating Bug Report Button */}
-      <button
-        onClick={() => setBugReportOpen(true)}
-        className="print-hide fixed bottom-6 right-6 z-40 flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium px-4 py-3 rounded-full shadow-lg transition-colors duration-200"
-        aria-label="Report an issue"
-      >
-        <Bug className="w-4 h-4" />
-        Report Issue
-      </button>
-
-      {/* Bug Report Modal */}
-      {bugReportOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-                <Bug className="w-5 h-5 text-slate-600" />
-                Report an Issue
-              </h2>
-              <button
-                onClick={() => { setBugReportOpen(false); setBugMessage(""); }}
-                className="text-slate-400 hover:text-slate-600 transition-colors"
-                aria-label="Close"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-sm text-slate-600 mb-4">
-              Describe the issue with this report and we&apos;ll look into it.
-            </p>
-            <textarea
-              className="w-full border border-slate-200 rounded-lg p-3 text-sm text-slate-800 resize-none focus:outline-none focus:ring-2 focus:ring-teal-300 mb-4"
-              rows={5}
-              placeholder="Describe the issue..."
-              value={bugMessage}
-              onChange={(e) => setBugMessage(e.target.value)}
-            />
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => { setBugReportOpen(false); setBugMessage(""); }}
-                className="px-4 py-2 text-sm text-slate-600 hover:text-slate-800 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSendIssue}
-                disabled={bugSending || bugSent || !bugMessage.trim()}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors"
-              >
-                {bugSent ? 'Sent!' : bugSending ? 'Sending…' : 'Send Report'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </main>
+            <ReportIssue context={`Report ${reportId}`} />
         </>
     );
 }

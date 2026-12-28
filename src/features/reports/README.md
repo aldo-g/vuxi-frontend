@@ -23,7 +23,6 @@ The Reports feature handles the display, navigation, and interaction with UX ana
 ```
 reports/
 ├── components/
-│   ├── executive-summary.tsx     # Report overview component
 │   ├── page-analysis-card.tsx    # Individual page summary card
 │   ├── score-badge.tsx           # Score visualization component
 │   ├── issue-list.tsx            # Issues and recommendations display

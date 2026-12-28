@@ -45,7 +45,7 @@ export default async function DashboardPage() {
   const projects = await getUserProjects();
 
   return (
-    <MainLayout title="Dashboard">
+    <MainLayout>
       <DashboardClient projects={projects} />
     </MainLayout>
   );

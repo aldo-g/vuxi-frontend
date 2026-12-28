@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, XCircle } from 'lucide-react';
+import { Section } from '@/components/common/section';
+import { Button } from '@/components/ui/button';
 import { ScreenshotView, type Box } from './screenshot-view';
 
 export interface VisitorTask {
@@ -18,16 +19,15 @@ export interface VisitorTask {
 }
 
 const OUTCOMES = {
-  done: { label: 'Managed it', Icon: CheckCircle2, color: 'text-teal-700' },
-  stuck: { label: 'Got stuck', Icon: XCircle, color: 'text-rose-600' },
+  done: { label: 'Managed it', color: 'text-teal-700' },
+  stuck: { label: 'Got stuck', color: 'text-rose-700' },
 };
 
 function Outcome({ task }: { task: VisitorTask }) {
-  const { label, Icon, color } = OUTCOMES[task.outcome];
+  const { label, color } = OUTCOMES[task.outcome];
   const changed = task.previousOutcome && task.previousOutcome !== task.outcome;
   return (
-    <span className={`inline-flex items-center gap-1.5 text-sm font-medium ${color}`}>
-      <Icon className="w-4 h-4 flex-shrink-0" />
+    <span className={`text-[15px] font-semibold ${color}`}>
       {label}{changed && (task.outcome === 'done' ? ' (got stuck last time)' : ' (managed it last time)')}
     </span>
   );
@@ -41,70 +41,48 @@ export function VisitorTasks({ tasks, loggedIn }: { tasks: VisitorTask[]; logged
   const isLast = stepIndex === task.steps.length - 1;
 
   return (
-    <section className="mb-10">
-      <h2 className="text-2xl font-bold text-slate-900 tracking-tight">Can visitors do what they came for?</h2>
-      <p className="text-slate-600 mt-1 mb-5">
+    <Section muted>
+      <h2 className="text-section">Can visitors do what they came for?</h2>
+      <p className="mb-10 mt-3 max-w-[640px] text-[17px] text-slate-600">
         We {loggedIn ? 'logged an AI visitor in to' : 'sent an AI visitor to'} your live site to find out. It can look and click, but it never sends forms or buys anything.
       </p>
 
-      <div className="grid sm:grid-cols-3 gap-3 mb-4">
+      <div className="mb-10 grid gap-4 md:grid-cols-3">
         {tasks.map((item, i) => (
           <button
             key={i}
             type="button"
             aria-pressed={i === taskIndex}
             onClick={() => { setTaskIndex(i); setStepIndex(0); }}
-            className={`text-left rounded-xl border-2 bg-white p-4 transition-colors ${i === taskIndex ? 'border-slate-800' : 'border-slate-200 hover:border-slate-400'}`}
+            className={`flex min-h-[96px] flex-col gap-2 bg-white p-5 text-left ${i === taskIndex ? 'outline outline-2 -outline-offset-2 outline-slate-900' : 'border hover:border-slate-900'}`}
           >
-            <span className="block font-semibold text-slate-900 mb-1">{item.goal}</span>
+            <span className="text-[17px] font-semibold">{item.goal}</span>
             <Outcome task={item} />
           </button>
         ))}
       </div>
 
-      <div className="print-hide bg-white rounded-2xl border border-slate-200/70 shadow-lg overflow-hidden grid lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          {step.imageUrl ? (
-            <ScreenshotView src={step.imageUrl} alt={`What the visitor saw at step ${stepIndex + 1}`} width={task.width} height={task.height} box={step.box} zoom={false} />
-          ) : (
-            <p className="p-8 text-sm text-slate-500">The picture of this step was not saved.</p>
-          )}
-        </div>
-        <div className="flex flex-col p-6 sm:p-8">
-          <div aria-live="polite" className="flex-1">
-            <p className="text-sm font-medium text-slate-500 mb-2">Step {stepIndex + 1} of {task.steps.length}</p>
-            <h3 className="text-xl font-bold text-slate-900 mb-3 break-words">{step.action}</h3>
-            <p className="text-slate-700 leading-relaxed">“{step.thought}”</p>
-            <p className="text-xs text-slate-500 font-mono mt-3 break-all">{step.url}</p>
-            {isLast && (
-              <div className="mt-5 pt-5 border-t border-slate-100">
-                <p className="text-slate-700 leading-relaxed">{task.summary}</p>
-                {task.fix && (
-                  <>
-                    <h4 className="text-sm font-semibold text-teal-700 mt-4 mb-1">What would help</h4>
-                    <p className="text-slate-700 leading-relaxed">{task.fix}</p>
-                  </>
-                )}
-              </div>
+      <div className="print-hide grid items-start gap-8 lg:grid-cols-2 lg:gap-12">
+        {step.imageUrl ? (
+          <ScreenshotView src={step.imageUrl} alt={`What the visitor saw at step ${stepIndex + 1}`} width={task.width} height={task.height} box={step.box} zoom={false} />
+        ) : (
+          <p className="bg-white p-8 text-slate-600">The picture of this step was not saved.</p>
+        )}
+        <div className="min-w-0 space-y-4">
+          <div aria-live="polite" className="space-y-4">
+            <p className="text-[15px] text-slate-600">Step {stepIndex + 1} of {task.steps.length}</p>
+            <h3 className="break-words font-display text-[28px] font-semibold leading-tight tracking-[-0.02em]">{step.action}</h3>
+            <p className="text-lg">“{step.thought}”</p>
+            <p className="break-all text-[15px] text-slate-600">{step.url}</p>
+            {isLast && <p className="text-[17px] text-slate-600">{task.summary}</p>}
+            {isLast && task.fix && (
+              <p className="text-[17px] text-slate-600"><strong className="font-semibold text-slate-900">What would help.</strong> {task.fix}</p>
             )}
           </div>
-          <div className="flex gap-3 mt-6">
-            <button
-              type="button"
-              onClick={() => setStepIndex(stepIndex - 1)}
-              disabled={stepIndex === 0}
-              className="inline-flex items-center gap-1 px-4 py-2.5 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" /> Back
-            </button>
-            <button
-              type="button"
-              onClick={() => setStepIndex(stepIndex + 1)}
-              disabled={isLast}
-              className="inline-flex flex-1 items-center justify-center gap-1 px-4 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium disabled:opacity-40 transition-colors"
-            >
-              Next step <ChevronRight className="w-4 h-4" />
-            </button>
+          <div className="flex flex-wrap items-center gap-4">
+            <Button variant="outline" onClick={() => setStepIndex(stepIndex - 1)} disabled={stepIndex === 0}>Back</Button>
+            {!isLast && <Button onClick={() => setStepIndex(stepIndex + 1)}>Next step</Button>}
+            {isLast && stepIndex > 0 && <button type="button" onClick={() => setStepIndex(0)} className="text-link">See step 1 again</button>}
           </div>
         </div>
       </div>
@@ -114,6 +92,6 @@ export function VisitorTasks({ tasks, loggedIn }: { tasks: VisitorTask[]; logged
           <li key={i} className="mb-3">{item.goal}: {item.summary}{item.fix && ` What would help: ${item.fix}`}</li>
         ))}
       </ul>
-    </section>
+    </Section>
   );
 }

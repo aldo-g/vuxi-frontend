@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,7 +18,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Ticket } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { API_ENDPOINTS } from '@/lib/constants';
 
@@ -122,25 +120,15 @@ export function UserNav() {
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={openVoucher}
-        className="h-8 text-xs gap-1.5 text-slate-600"
-      >
-        <Ticket className="h-3.5 w-3.5" />
-        {`${user?.credits ?? 0} credit${(user?.credits ?? 0) !== 1 ? 's' : ''}`}
-      </Button>
+      <button type="button" onClick={openVoucher} title="Redeem a voucher" className="min-h-[44px] px-2 text-[15px] text-slate-600 hover:underline">
+        <strong className="font-semibold text-slate-900">{user?.credits ?? 0}</strong> credit{user?.credits !== 1 && 's'}
+      </button>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-            <Avatar className="h-8 w-8">
-              <AvatarFallback className="bg-slate-200 text-slate-800 text-xs font-medium">
-                {user ? getInitials(user.Name) : ''}
-              </AvatarFallback>
-            </Avatar>
-          </Button>
+          <button type="button" aria-label="Your account" className="h-11 w-11 bg-slate-900 text-[15px] font-semibold text-white hover:bg-teal-700">
+            {user ? getInitials(user.Name) : ''}
+          </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-56" align="end">
           <DropdownMenuLabel className="font-normal">

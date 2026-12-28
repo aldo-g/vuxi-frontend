@@ -2,25 +2,63 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { ArrowRight, Globe, ScanSearch, Sparkles, ClipboardList, ChevronRight } from 'lucide-react';
-import { UserNav } from '@/components/layout/user-nav';
+import { useRouter } from 'next/navigation';
+import { Brackets } from '@/components/common/brackets';
 import { Logo } from '@/components/common/logo';
-import { API_ENDPOINTS } from '@/lib/constants';
+import { SampleSite } from '@/components/home/sample-site';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { API_ENDPOINTS, PENDING_URL_KEY } from '@/lib/constants';
 
 interface PublicReport {
   id: string;
   name: string;
-  date: string;
   overall_score: number;
   website_url: string;
   preview_screenshot: string | null;
 }
 
-function VuxiLandingPage() {
+const EXAMPLE_TASKS = [
+  { label: 'Book a workshop', result: 'Managed it', color: 'text-teal-700' },
+  { label: 'Buy a mug as a gift', result: 'Got stuck', color: 'text-rose-700' },
+  { label: 'Find out what delivery costs', result: 'Got stuck', color: 'text-rose-700' },
+];
+
+const EXAMPLE_CHANGES = [
+  { label: 'Contact form had no labels', result: 'Fixed', color: 'text-teal-700' },
+  { label: 'Main button fades into the page', result: 'Still there', color: 'text-rose-700' },
+  { label: 'Products have no prices', result: 'Newly found', color: 'text-amber-800' },
+];
+
+const STEPS = [
+  { title: 'Enter an address', text: 'Yours, a client’s or a competitor’s.' },
+  { title: 'Vuxi captures every page', text: 'Full screenshots of what visitors see. Check them, swap them or add your own.' },
+  { title: 'Claude reviews each one', text: 'Layout, clarity and usability, judged against what the site is for.' },
+  { title: 'You get the report', text: 'What to fix first, with every finding marked on the page.' },
+];
+
+function Results({ title, text, items }: { title: string; text: string; items: typeof EXAMPLE_TASKS }) {
+  return (
+    <div className="space-y-5">
+      <h3 className="font-display text-[clamp(24px,2.36vw,34px)] font-semibold leading-[1.08] tracking-[-0.02em]">{title}</h3>
+      <p className="text-lg text-slate-600">{text}</p>
+      <ul className="border-t border-slate-900">
+        {items.map(({ label, result, color }) => (
+          <li key={label} className="flex justify-between gap-4 border-b py-4 text-[17px]">
+            <span>{label}</span>
+            <span className={`flex-none font-semibold ${color}`}>{result}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function Home() {
+  const router = useRouter();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [reports, setReports] = useState<PublicReport[]>([]);
-  const [reportsLoading, setReportsLoading] = useState(true);
+  const [url, setUrl] = useState('');
+  const [reports, setReports] = useState<PublicReport[] | null>(null);
 
   useEffect(() => {
     fetch(API_ENDPOINTS.AUTH.ME)
@@ -29,191 +67,181 @@ function VuxiLandingPage() {
     fetch('/api/reports')
       .then(res => res.ok ? res.json() : [])
       .then(setReports)
-      .catch(() => {})
-      .finally(() => setReportsLoading(false));
+      .catch(() => setReports([]));
   }, []);
 
+  const startHref = isLoggedIn ? '/create-analysis' : '/create-account';
+
+  const handleSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    // Kept for the first analysis: signing up and confirming the email come first
+    if (url.trim()) localStorage.setItem(PENDING_URL_KEY, url.trim());
+    router.push(startHref);
+  };
+
+  const accountLinks = isLoggedIn
+    ? [{ href: '/dashboard', label: 'Your projects' }]
+    : [{ href: '/login', label: 'Sign in' }, { href: '/create-account', label: 'Sign up' }];
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-white to-slate-200">
-      {/* Header */}
-      <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200/80 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-6">
-            <div className="flex items-center">
-              <Link href="/" className="inline-flex items-center">
-                <Logo className="h-11" />
+    <>
+      <header className="bg-slate-900 text-white">
+        <div className="wrap flex flex-wrap items-center justify-between gap-3 py-5">
+          <Link href="/" aria-label="Vuxi home" className="dark"><Logo className="h-10" /></Link>
+          <nav className="flex flex-wrap items-center gap-5">
+            {accountLinks.map(({ href, label }, i) => (
+              <Link
+                key={href}
+                href={href}
+                className={i === accountLinks.length - 1
+                  ? 'inline-flex min-h-[48px] items-center border border-slate-400 px-5 font-semibold hover:bg-white hover:text-slate-900'
+                  : 'text-link text-white hover:text-teal-400'}
+              >
+                {label}
               </Link>
-            </div>
-            <nav className="flex gap-2 md:gap-8 items-center">
-              {isLoggedIn ? (
-                <>
-                  <Link href="/dashboard">
-                    <Button variant="ghost">Dashboard</Button>
-                  </Link>
-                  <UserNav />
-                </>
-              ) : (
-                <>
-                  <Link href="/login">
-                    <Button variant="ghost">Sign In</Button>
-                  </Link>
-                  <Link href="/create-account">
-                    <Button variant="outline">Sign Up</Button>
-                  </Link>
-                </>
-              )}
-            </nav>
-          </div>
+            ))}
+          </nav>
         </div>
       </header>
 
       <main>
-        {/* Hero + How It Works */}
-        <section className="px-4 pt-12 pb-12 md:pt-16 md:pb-16 lg:pt-20 lg:pb-20">
-          <div className="max-w-5xl mx-auto text-center">
-            <h1 className="text-4xl font-bold tracking-tighter sm:text-5xl md:text-6xl lg:text-7xl text-slate-900 mb-6">
-              A Claude-powered review of{' '}
-              <span className="text-gradient-atmo">
-                every page of your site
-              </span>
-              {' '}— in minutes.
-            </h1>
-            <p className="max-w-[700px] text-xl md:text-2xl text-slate-600 mx-auto leading-relaxed mb-6">
-              Vuxi visits every page of your site, captures what users actually see, and delivers a prioritised report of exactly what to fix and why.
-            </p>
-
-            {/* Step flow */}
-            <h2 className="sr-only">How it works</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-y-10 mt-12 mb-10">
-              {[
-                {
-                  icon: <Globe className="h-7 w-7 text-slate-900" />,
-                  title: 'Enter your URL',
-                  description: "Paste in the address of any website you want to evaluate — yours, a competitor's, or a client's.",
-                },
-                {
-                  icon: <ScanSearch className="h-7 w-7 text-slate-900" />,
-                  title: 'We capture every page',
-                  description: 'Vuxi visits each page of the site and takes a full screenshot, covering the full range of your user experience.',
-                },
-                {
-                  icon: <Sparkles className="h-7 w-7 text-slate-900" />,
-                  title: 'AI analyses what it sees',
-                  description: 'Each screenshot is reviewed by a vision model that evaluates layout, clarity, and usability.',
-                },
-                {
-                  icon: <ClipboardList className="h-7 w-7 text-slate-900" />,
-                  title: 'Your report is ready',
-                  description: "A clear, prioritised report highlights what's working, what isn't, and exactly what to fix first.",
-                },
-              ].map((step, i, arr) => (
-                <div key={i} className="flex flex-col items-center text-center px-4">
-                  <div className="flex items-center justify-center w-full mb-5">
-                    <div className={`hidden lg:block flex-1 h-0.5 ${i === 0 ? 'invisible' : 'bg-slate-200'}`} />
-                    <div className="relative flex-shrink-0">
-                      <div className="w-16 h-16 rounded-2xl bg-white border-2 border-slate-900 flex items-center justify-center shadow-sm">
-                        {step.icon}
-                      </div>
-                      <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-white border-2 border-slate-200 text-xs font-bold text-slate-500 flex items-center justify-center shadow-sm">
-                        {i + 1}
-                      </span>
-                    </div>
-                    <div className={`hidden lg:block flex-1 h-0.5 ${i === arr.length - 1 ? 'invisible' : 'bg-slate-200'}`} />
-                  </div>
-                  <h3 className="text-base font-bold text-slate-900 mb-2">{step.title}</h3>
-                  <p className="text-sm text-slate-500 leading-relaxed">{step.description}</p>
-                </div>
-              ))}
+        <section className="bg-slate-900 text-white">
+          <div className="wrap grid items-center gap-14 pb-14 pt-14 lg:grid-cols-2 lg:pb-[104px]">
+            <div className="flex min-w-0 flex-col gap-7">
+              <h1 className="text-hero">Find what’s putting visitors off your site</h1>
+              <p className="max-w-[520px] text-xl leading-[1.55] text-slate-300">
+                Vuxi visits every page, captures what people actually see, and tells you exactly what to fix first. Powered by Claude.
+              </p>
+              <form onSubmit={handleSubmit} className="flex flex-wrap gap-3">
+                <label htmlFor="site-address" className="sr-only">Your website address</label>
+                <Input
+                  id="site-address"
+                  inputMode="url"
+                  placeholder="yourwebsite.com"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  className="h-14 w-auto min-w-0 flex-[1_1_220px] border-white text-slate-900"
+                />
+                <Button type="submit" size="lg" className="bg-teal-400 text-slate-900 hover:bg-white">Analyse my site</Button>
+              </form>
+              <p className="text-[15px] text-slate-300">Free during the beta. No card needed.</p>
             </div>
-
-            <div className="flex justify-center gap-4">
-              <Link href="/create-account">
-                <Button
-                  size="lg"
-                  className="btn-atmo"
-                >
-                  Get Started <ArrowRight className="ml-2 h-5 w-5" />
-                </Button>
-              </Link>
-            </div>
-
-            <div className="mt-10">
-                <p className="text-sm font-semibold uppercase tracking-widest text-slate-400 mb-6">See example reports</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {reportsLoading ? (
-                    [0, 1, 2].map((i) => (
-                      <div key={i} className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm animate-pulse motion-reduce:animate-none">
-                        <div className="aspect-square w-full bg-slate-100" />
-                        <div className="px-4 py-3 flex items-center justify-between">
-                          <div className="h-4 bg-slate-200 rounded w-2/3" />
-                          <div className="h-4 w-4 bg-slate-200 rounded" />
-                        </div>
-                      </div>
-                    ))
-                  ) : reports.map((report) => (
-                    <Link key={report.id} href={`/report/${report.id}`} className="group">
-                      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl hover:border-teal-300 transition-all duration-300 hover:scale-[1.02]">
-                        {/* Screenshot */}
-                        <div className="aspect-square w-full bg-slate-100 overflow-hidden relative">
-                          {report.preview_screenshot ? (
-                            <img
-                              src={report.preview_screenshot}
-                              alt={`Screenshot of ${report.website_url}`}
-                              className="w-full h-full object-cover object-top"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center">
-                              <Globe className="w-10 h-10 text-slate-300" />
-                            </div>
-                          )}
-                          {/* Score badge */}
-                          <div className={`absolute top-3 right-3 w-10 h-10 rounded-full border-2 flex items-center justify-center text-sm font-bold shadow-md bg-white ${
-                            report.overall_score >= 7 ? 'border-green-400 text-green-600' :
-                            report.overall_score >= 5 ? 'border-yellow-400 text-yellow-600' :
-                            'border-red-400 text-red-600'
-                          }`}>
-                            {report.overall_score}
-                          </div>
-                        </div>
-                        {/* Footer */}
-                        <div className="px-4 py-3 flex items-center justify-between">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-slate-900 group-hover:text-teal-700 transition-colors truncate">{report.name}</p>
-                          </div>
-                          <ChevronRight className="ml-2 h-4 w-4 text-slate-300 group-hover:text-teal-500 transition-colors flex-shrink-0" />
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+            <div className="min-w-0">
+              <SampleSite mark={{ x: 46, y: 304, w: 180, h: 50 }} />
+              <div className="space-y-2 bg-white p-6">
+                <p className="font-display text-[22px] font-semibold leading-tight tracking-[-0.01em] text-slate-900">The main button fades into the page</p>
+                <p className="text-slate-600">Fix: fill it with the dark brown from your logo and set the text in white.</p>
               </div>
+            </div>
           </div>
         </section>
 
-        {/* Beta CTA Section */}
-        <section className="w-full py-20 md:py-28 bg-white border-t">
-          <div className="max-w-2xl mx-auto px-4 md:px-6 text-center">
-            <span className="inline-block btn-atmo text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-6">
-              Beta
-            </span>
-            <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl text-slate-900 mb-4">
-              Currently in beta
-            </h2>
-            <p className="text-lg text-slate-600 leading-relaxed mb-8">
-              Vuxi is free to try during the beta. Sign up and get a free credit to run your first analysis — no payment required.
-            </p>
-            <Link href="/create-account">
-              <Button size="lg" className="btn-atmo">
-                Try it free <ArrowRight className="ml-2 h-5 w-5" />
+        <section>
+          <div className="wrap space-y-[72px] py-14 lg:py-24">
+            <h2 className="max-w-[640px] text-title">A report you can act on this afternoon</h2>
+            <div className="grid items-center gap-14 lg:grid-cols-2">
+              <SampleSite top={480} mark={{ x: 38, y: 760, w: 724, h: 60 }} />
+              <div className="space-y-5">
+                <h3 className="font-display text-[clamp(24px,2.36vw,34px)] font-semibold leading-[1.08] tracking-[-0.02em]">The few things to fix first</h3>
+                <p className="text-lg text-slate-600">
+                  Every report opens with the problems that matter most, each shown where it happens, with the change to make. New wording is written for you.
+                </p>
+                <dl className="grid grid-cols-[96px_minmax(0,1fr)] border-t">
+                  <dt className="border-b py-3 text-slate-600">Now</dt>
+                  <dd className="border-b py-3 text-slate-600">“Enquire for price”</dd>
+                  <dt className="py-3 font-semibold text-teal-700">Change to</dt>
+                  <dd className="py-3 font-semibold">“£28, ready to post”</dd>
+                </dl>
+                <p className="text-slate-600">One click copies the whole list for your developer.</p>
+              </div>
+            </div>
+            <div className="grid items-start gap-14 lg:grid-cols-2">
+              <Results
+                title="Whether visitors can do what they came for"
+                text="An AI visitor tries real tasks on your live site. It can look and click, but it never sends forms or buys anything."
+                items={EXAMPLE_TASKS}
+              />
+              <Results
+                title="What changed since last time"
+                text="Scan again after you’ve made changes, or have Vuxi do it every month. You’ll see what’s fixed, what’s still there and what’s new."
+                items={EXAMPLE_CHANGES}
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-slate-100">
+          <div className="wrap grid gap-12 py-14 lg:grid-cols-2 lg:py-24">
+            <h2 className="text-section">From address to report in minutes</h2>
+            <ol>
+              {STEPS.map(({ title, text }, i) => (
+                <li key={title} className={`grid grid-cols-[56px_minmax(0,1fr)] border-t py-5 ${i === 0 ? 'border-slate-900' : ''}`}>
+                  <span className="font-display text-2xl font-semibold text-teal-700">{i + 1}</span>
+                  <div className="space-y-1.5">
+                    <h3 className="text-[19px] font-semibold leading-snug">{title}</h3>
+                    <p className="text-slate-600">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        {reports?.length !== 0 && (
+          <section>
+            <div className="wrap space-y-10 py-14 lg:py-24">
+              <h2 className="text-title">Read a real one</h2>
+              <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+                {reports ? reports.map((report) => (
+                  <Link key={report.id} href={`/report/${report.id}`} className="group space-y-4">
+                    {report.preview_screenshot ? (
+                      <img
+                        src={report.preview_screenshot}
+                        alt={`${report.name} home page`}
+                        className="aspect-[3/2] w-full border object-cover object-top"
+                      />
+                    ) : <div className="aspect-[3/2] border bg-slate-100" />}
+                    <span className="flex items-baseline justify-between gap-4">
+                      <span className="text-lg font-semibold leading-snug group-hover:underline">{report.name}</span>
+                      <span className="flex-none font-display text-[22px] font-semibold">
+                        {report.overall_score}<span className="text-[15px] text-slate-600">/10</span>
+                      </span>
+                    </span>
+                  </Link>
+                )) : [0, 1, 2].map((i) => <div key={i} className="aspect-[3/2] animate-pulse bg-slate-100 motion-reduce:animate-none" />)}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className="bg-teal-700 text-white">
+          <div className="wrap py-14 lg:py-20">
+            <div className="relative flex flex-wrap items-center gap-8 px-8 py-14 sm:px-12">
+              <Brackets className="border-white" />
+              <div className="flex-[1_1_320px] space-y-4">
+                <h2 className="text-[clamp(32px,3.89vw,56px)] leading-[1.08]">Your first report is free</h2>
+                <p className="max-w-[520px] text-[19px] leading-[1.55]">
+                  Vuxi is in beta. Sign up, confirm your email and you get a credit for your first analysis.
+                </p>
+              </div>
+              <Button asChild size="lg" className="bg-teal-400 text-slate-900 hover:bg-white">
+                <Link href={startHref}>Analyse my site</Link>
               </Button>
-            </Link>
+            </div>
           </div>
         </section>
       </main>
-    </div>
-  );
-}
 
-export default function Home() {
-  return <VuxiLandingPage />;
+      <footer className="bg-slate-900">
+        <div className="wrap flex flex-wrap items-center justify-between gap-4 py-8">
+          <span className="dark"><Logo className="h-8" /></span>
+          <div className="flex flex-wrap gap-6">
+            {accountLinks.map(({ href, label }) => (
+              <Link key={href} href={href} className="text-link text-white hover:text-teal-400">{label}</Link>
+            ))}
+          </div>
+        </div>
+      </footer>
+    </>
+  );
 }

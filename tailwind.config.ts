@@ -70,11 +70,17 @@ export default {
         'sidebar-border': 'hsl(var(--sidebar-border))',
         'sidebar-ring': 'hsl(var(--sidebar-ring))',
       },
-      borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+      fontFamily: {
+        display: ["var(--font-outfit)", "Century Gothic", "sans-serif"],
       },
+      fontSize: {
+        hero: ["clamp(42px, 5vw, 72px)", "1.08"],
+        title: ["clamp(36px, 3.61vw, 52px)", "1.08"],
+        section: ["clamp(30px, 3.06vw, 44px)", "1.08"],
+      },
+      // The design has square corners and no shadows
+      borderRadius: { sm: "0", DEFAULT: "0", md: "0", lg: "0", xl: "0", "2xl": "0", "3xl": "0" },
+      boxShadow: { sm: "none", DEFAULT: "none", md: "none", lg: "none", xl: "none", "2xl": "none" },
       keyframes: {
         "accordion-down": {
           from: { height: "0" },
@@ -88,11 +94,15 @@ export default {
           "0%,70%,100%": { opacity: "1" },
           "20%,50%": { opacity: "0" },
         },
+        "pulse-size": {
+          "50%": { opacity: "0.5", transform: "scale(1.25)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "caret-blink": "caret-blink 1.25s ease-out infinite",
+        "pulse-size": "pulse-size 2s ease-in-out infinite",
       },
     },
   },

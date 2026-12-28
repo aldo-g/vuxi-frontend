@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Globe, ExternalLink, RefreshCw, Plus, Trash2 } from 'lucide-react';
+import { Globe, Pencil, RefreshCw, Plus, Trash2 } from 'lucide-react';
 import { getScreenshotUrl, getPageDisplayName } from '@/lib/report-utils';
 import { recapturePage } from '@/lib/recapture';
+import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import type { Screenshot } from '@/types';
 
@@ -51,7 +52,7 @@ export function ScreenshotGrid({
   }, [screenshots]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {grouped.map(({ items, primaryIndex }) => {
         const primary = screenshots[primaryIndex];
         const pageName = getPageDisplayName(primary.url, primary.data?.customPageName);
@@ -73,19 +74,7 @@ export function ScreenshotGrid({
         );
       })}
 
-      {/* Add new page card */}
-      <div
-        className="border-2 border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100 hover:border-slate-400 transition-colors cursor-pointer group p-4 flex items-center gap-3"
-        onClick={onAddClick}
-      >
-        <div className="flex-shrink-0 w-8 h-8 bg-slate-200 group-hover:bg-slate-300 rounded-lg flex items-center justify-center transition-colors">
-          <Plus className="w-4 h-4 text-slate-500" />
-        </div>
-        <div>
-          <p className="text-sm font-medium text-slate-600 group-hover:text-slate-700">Add new page</p>
-          <p className="text-xs text-slate-400">Capture or upload a screenshot for a new URL</p>
-        </div>
-      </div>
+      <Button variant="outline" onClick={onAddClick}>Add another page</Button>
     </div>
   );
 }
@@ -141,69 +130,35 @@ function PageGroup({
   };
 
   return (
-    <div className="border border-slate-200 rounded-lg bg-white shadow-sm overflow-hidden">
+    <div className="border">
       {/* Page header */}
-      <div className="p-3 border-b border-slate-100 flex items-center gap-3">
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            if (url.startsWith('http')) window.open(url, '_blank', 'noopener,noreferrer');
-          }}
-          disabled={!url.startsWith('http')}
-          className={`flex-shrink-0 w-7 h-7 bg-slate-100 rounded-md flex items-center justify-center transition-colors ${
-            url.startsWith('http') ? 'hover:bg-teal-50 cursor-pointer' : 'opacity-50 cursor-not-allowed'
-          }`}
-          title={url.startsWith('http') ? `Open ${url}` : undefined}
-        >
-          <ExternalLink className="w-3.5 h-3.5 text-slate-500" />
-        </button>
-        <div className="flex-1 min-w-0">
-          <p className="font-medium text-slate-900 text-sm truncate">{pageName}</p>
-          <p className="text-xs text-slate-400 font-mono truncate">{url}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 border-b px-5 py-2">
+        <div className="min-w-0 py-1">
+          <p className="truncate text-lg font-semibold">{pageName}</p>
+          {url.startsWith('http')
+            ? <a href={url} target="_blank" rel="noopener noreferrer" className="block truncate text-[15px] text-slate-600 hover:underline">{url}</a>
+            : <p className="truncate text-[15px] text-slate-600">{url}</p>}
         </div>
-        <div className="flex items-center gap-1 flex-shrink-0">
-          <span className="text-xs text-slate-400">{items.length} screenshot{items.length !== 1 ? 's' : ''}</span>
+        <div className="flex items-center gap-5">
           {captureJobId && (
-            <button
-              onClick={handleRefresh}
-              disabled={isRefreshing}
-              className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-teal-600 hover:bg-teal-50 transition-all disabled:opacity-40"
-              title="Recapture this page"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <button type="button" onClick={handleRefresh} disabled={isRefreshing} className="text-link gap-2">
+              <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              {isRefreshing ? 'Capturing…' : 'Capture again'}
             </button>
           )}
-          {onDeletePage && !confirmDelete && (
-            <button
-              onClick={() => setConfirmDelete(true)}
-              className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
-              title="Delete this page"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          )}
-          {onDeletePage && confirmDelete && (
-            <div className="flex items-center gap-1">
-              <span className="text-xs text-red-500">Delete page?</span>
-              <button
-                onClick={() => onDeletePage(url)}
-                className="text-xs px-2 py-0.5 bg-red-500 text-white rounded hover:bg-red-600 transition-colors"
-              >
-                Yes
-              </button>
-              <button
-                onClick={() => setConfirmDelete(false)}
-                className="text-xs px-2 py-0.5 bg-slate-200 text-slate-600 rounded hover:bg-slate-300 transition-colors"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
+          {onDeletePage && (confirmDelete ? (
+            <>
+              <button type="button" onClick={() => onDeletePage(url)} className="text-link text-rose-700">Yes, remove</button>
+              <button type="button" onClick={() => setConfirmDelete(false)} className="text-link text-slate-600">Cancel</button>
+            </>
+          ) : (
+            <button type="button" onClick={() => setConfirmDelete(true)} className="text-link text-slate-600">Remove page</button>
+          ))}
         </div>
       </div>
 
       {/* Screenshots row */}
-      <div className="p-3 flex gap-3 overflow-x-auto">
+      <div className="flex gap-4 overflow-x-auto p-5">
         {items.map(({ screenshot, index }) => (
           <ScreenshotThumb
             key={index}
@@ -220,11 +175,11 @@ function PageGroup({
         {/* Add screenshot to this page */}
         <button
           onClick={() => onAddToPage?.(url)}
-          className="flex-shrink-0 w-32 aspect-video border-2 border-dashed border-slate-200 rounded-lg flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 hover:border-slate-300 hover:bg-slate-50 transition-all"
+          className="flex aspect-video w-44 flex-shrink-0 flex-col items-center justify-center gap-1 self-start border border-dashed border-slate-500 text-slate-600 hover:border-slate-900 hover:text-slate-900"
           title="Add screenshot to this page"
         >
           <Plus className="w-4 h-4" />
-          <span className="text-xs">Add state</span>
+          <span className="text-[15px]">Add screenshot</span>
         </button>
       </div>
     </div>
@@ -267,56 +222,46 @@ function ScreenshotThumb({
       : 'Screenshot'));
 
   return (
-    <div className="flex-shrink-0 w-32 group/thumb relative">
-      {/* Image */}
-      <div
-        className="w-32 aspect-video bg-slate-100 rounded-lg overflow-hidden cursor-pointer relative border border-slate-200 hover:border-teal-300 transition-colors"
+    <div className="w-44 flex-shrink-0">
+      <button
+        type="button"
+        aria-label={`Enlarge ${label}`}
+        className="block aspect-video w-full overflow-hidden border bg-slate-100 hover:border-slate-900"
         onClick={() => onScreenshotClick(index)}
       >
         {imageUrl ? (
           <img
             src={imageUrl}
-            alt={label}
-            className="w-full h-full object-cover"
+            alt=""
+            className="h-full w-full object-cover object-top"
             onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-slate-300">
-            <Globe className="w-6 h-6" />
-          </div>
+          <Globe className="mx-auto h-6 w-6 text-slate-500" />
         )}
-        {screenshot.data?.isCustom && (
-          <div className="absolute top-1 left-1 bg-green-500 rounded-full w-2 h-2" title="Custom upload" />
-        )}
-        {/* Hover overlay with actions */}
-        <div className="absolute inset-0 bg-black/0 group-hover/thumb:bg-black/20 transition-colors rounded-lg" />
-      </div>
-
-      {/* Label + actions */}
-      <div className="mt-1 flex items-center justify-between gap-1">
-        <span className="text-xs text-slate-500 truncate flex-1 capitalize">{label}</span>
-        <div className="flex gap-0.5 opacity-0 group-hover/thumb:opacity-100 transition-opacity">
+      </button>
+      <div className="flex items-center justify-between gap-1">
+        <span className="min-w-0 flex-1 truncate text-[15px] text-slate-600 first-letter:uppercase">{label}</span>
+        <button
+          type="button"
+          onClick={() => onEditClick(index)}
+          className="flex h-11 w-8 items-center justify-center text-slate-600 hover:text-teal-700"
+          aria-label={`Replace ${label}`}
+          title="Replace screenshot"
+        >
+          <Pencil className="h-4 w-4" />
+        </button>
+        {canDelete && (
           <button
-            onClick={(e) => { e.stopPropagation(); onEditClick(index); }}
-            className="w-5 h-5 rounded flex items-center justify-center text-slate-400 hover:text-teal-600 hover:bg-teal-50 transition-all"
-            title="Replace screenshot"
+            type="button"
+            onClick={() => onDeleteClick(index)}
+            className="flex h-11 w-8 items-center justify-center text-slate-600 hover:text-rose-700"
+            aria-label={`Delete ${label}`}
+            title="Delete this screenshot"
           >
-            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-            </svg>
+            <Trash2 className="h-4 w-4" />
           </button>
-          {canDelete && (
-            <button
-              onClick={(e) => { e.stopPropagation(); onDeleteClick(index); }}
-              className="w-5 h-5 rounded flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 transition-all"
-              title="Delete this screenshot"
-            >
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </button>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );
